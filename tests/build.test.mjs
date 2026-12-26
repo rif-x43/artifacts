@@ -165,3 +165,26 @@ test('every script and style of the site carries the same version, and nothing e
   assert.equal(versions.size, 1);
   assert.match([...versions][0], /^[0-9a-f]{10}$/);
 });
+
+test('site pages link back to their parent page, or to the home page', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'artifacts-back-'));
+  const dir = path.join(root, 'artifacts');
+  const add = (slug, title, hosted) => {
+    const folder = path.join(dir, slug);
+    fs.mkdirSync(hosted ? path.join(folder, 'source') : folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'meta.json'), JSON.stringify({ title, description: 'Test', category: 'Tools', protected: false, ...(hosted ? {} : { claudeUrl: 'https://claude.ai/artifact/test' }) }));
+    if (hosted) fs.writeFileSync(path.join(folder, 'source', 'index.html'), '<!-- site-header --><main></main>');
+  };
+  add('top', 'Top & Co', true);
+  add('top/child', 'Child', true);
+  add('linked', 'Linked', false);
+  add('linked/child', 'Other child', true);
+  const out = path.join(root, 'out');
+  build({ artifactsDir: dir, out });
+  const page = (slug) => fs.readFileSync(path.join(out, slug, 'index.html'), 'utf8');
+  assert.match(page('top'), /class="back plain" href="\.\.\/">.*All artifacts<\/a>/);
+  assert.match(page('top/child'), /class="back plain" href="\.\.\/">.*Top &amp; Co<\/a>/);
+  assert.match(page('linked/child'), /class="back plain" href="\.\.\/\.\.\/">.*All artifacts<\/a>/);
+  assert.doesNotMatch(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), /class="back/);
+  fs.rmSync(root, { recursive: true });
+});
