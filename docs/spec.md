@@ -56,6 +56,11 @@ event forms fast. Static files only: no backend, database or accounts.
 - Pages that save files through Claude get `shared/claude-outside.js`, which saves through the browser. Every other
   Claude feature answers "missing", so such pages are better linked than hosted.
 
+## Assignment cover page
+- It began as an import. It now uses the site's theme, is edited here, and no longer links to the Claude original.
+- The form follows the order and the cells of the printed sheet. Only the sheet itself uses Tinos.
+- Numbers are typed, not added. Lines that start with a number, letter or dash get a hanging indent, and Enter continues them.
+
 ## Design
 - White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Mozilla Headline throughout, which has ink traps.
 - Logo: two standing blocks with a yellow one leaning on them, all with rounded corners.

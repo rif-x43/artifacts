@@ -1,122 +1,326 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Assignment cover page</title>
-<meta name="claude:search" content="Fillable A4 assignment cover page template. Type the assignment number, questions, dates, student ID, name and group into a short form, see them on the black and white cover sheet, and save it as a PDF. Also called a top page or lab report front page.">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#eef0f4);--mut:light-dark(#555b66,#a9b0bc);--line:light-dark(#8b919c,#69717e);--desk:light-dark(#0b4f8a,#0a2f52);--btn:light-dark(#0b4f8a,#8cc4f5);--on:light-dark(#fff,#0f1217);--bad:light-dark(#b00f1c,#ff9aa2)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Tinos,"Times New Roman",Times,serif;overflow-x:clip}
-main{display:grid;grid-template-columns:minmax(0,1fr)}
-#desk{background:var(--desk);padding:20px 16px;display:grid;place-items:center}
-#sheet{display:block;height:46vh;min-height:300px;max-width:100%;aspect-ratio:595.5/842.25;background:#fff;box-shadow:0 6px 20px #0005;cursor:text}
-form{padding:20px 16px 40px;display:grid;gap:14px;max-width:620px;width:100%;margin:auto}
-h1{font-size:32px;line-height:1.05;margin:0}
-label{display:grid;gap:4px;font-weight:700}
-small{font-weight:400;font-size:14px;color:var(--mut)}
-input,textarea{font:inherit;font-size:17px;font-weight:400;width:100%;min-height:44px;padding:9px 11px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;resize:vertical}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-button{white-space:nowrap;font:inherit;font-size:17px;font-weight:700;min-height:48px;padding:0 18px;border-radius:4px;border:1px solid var(--btn);background:var(--btn);color:var(--on);cursor:pointer}
-button.q{background:none;color:var(--btn)}button:disabled{opacity:.5}
-:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:10px}#save{flex:1 0 130px}#next{flex:1 0 auto}
-p{margin:0;min-height:1.5em}p.bad{color:var(--bad)}
-@media(min-width:800px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}#sheet{height:min(88vh,900px);position:sticky;top:5vh}#desk{align-items:start;padding:5vh 24px}form{margin:0;align-content:start;padding:5vh 28px}}
-</style>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<!-- site-head -->
+<link rel="stylesheet" href="../shared/team.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tinos:wght@400;700&display=swap">
-</head><body>
-<main>
-<div id="desk"><svg id="sheet" viewBox="0 0 595.5 842.25" role="img" aria-label="Cover page preview"></svg></div>
-<form id="form" autocomplete="off">
-<h1>Assignment cover page</h1>
-<label for="title">Title<input id="title"></label>
-<label for="qs">Questions <small>One per line. Numbers are added for you.</small><textarea id="qs" rows="4"></textarea></label>
-<div class="two"><label for="perf">Date of Performance<input id="perf"></label><label for="sub">Date of Submission<input id="sub"></label></div>
-<div class="two"><label for="sid">Student ID<input id="sid"></label><label for="grp">Group<input id="grp"></label></div>
-<label for="name">Name<input id="name"></label>
-<label for="top">Top area <small>Optional. Empty on the original page.</small><textarea id="top" rows="2"></textarea></label>
-<div class="row"><button id="save" type="submit">Save PDF</button><button id="next" type="button" class="q">Clear for next assignment</button></div>
-<p id="msg" role="status"></p>
-</form></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script>
-{
-const $=i=>document.getElementById(i),ids=['title','qs','perf','sub','sid','grp','name','top'],KEY='cover-v1';
-const FONT='Tinos,"Times New Roman",Times,serif',W=595.5,H=842.25;
-const RULES=[[0,274.85,W,2.2],[0,475.25,W,2.2],[297,475.25,2.2,H-475.25]];
-const cx=document.createElement('canvas').getContext('2d');
-const wid=(t,s,b)=>{cx.font=(b?'700 ':'400 ')+'100px '+FONT;return cx.measureText(t).width*s/100};
-const wrap=(t,s,b,max)=>{const out=[];let l='';
-  for(let w of t.trim().split(/\s+/)){
-    if(l&&wid(l+' '+w,s,b)>max){out.push(l);l=''}
-    while(wid(w,s,b)>max&&w.length>1){let n=w.length-1;while(n>1&&wid(w.slice(0,n),s,b)>max)n--;out.push(w.slice(0,n));w=w.slice(n)}
-    l=l?l+' '+w:w}
-  out.push(l);return out};
-const lines=t=>t.split('\n').filter(x=>x.trim());
-let over='';
-const layout=v=>{const o=[];over='';
-  const put=(t,x,y,s,b)=>t&&o.push({t,x,y,s,b});
-  // fit a block of text between two heights, shrinking only when needed
-  const block=(make,room,from,min,label)=>{let s=from,r;for(;;){r=make(s);if(r.length*s*1.3<=room||s<=min)break;s-=.5}
-    if(r.length*s*1.3>room+1)over=label;return[s,r]};
-  const tl=lines(v.top);
-  if(tl.length){const[s,r]=block(s=>tl.flatMap(t=>wrap(t,s,1,470)),200,18,10,'Top area');
-    const y0=137-r.length*s*.65+s;r.forEach((t,i)=>put(t,W/2-wid(t,s,1)/2,y0+i*s*1.3,s,1))}
-  let ts=18;while(ts>9&&wid(v.title,ts,1)>500)ts-=.5;
-  put(v.title,297.6-wid(v.title,ts,1)/2,BASE.title,ts,1);
-  const ql=lines(v.qs);if(!ql.length)ql.push('');
-  const[s,r]=block(s=>ql.flatMap((t,i)=>wrap(t,s,0,415).map((x,j)=>[j?'':i+1+'.',x])),118,14,9,'Questions');
-  r.forEach(([n,t],i)=>{const y=BASE.q+i*s*1.3;put(n,n.length>2?90-wid('0',s,0):90,y,s,0);put(t,108,y,s,0)});
-  const field=(l,val,x,y,end)=>{put(l,x,y,14,0);const a=x+wid(l+' ',14,0);let z=14;
-    while(z>7&&wid(val,z,0)>end-a)z-=.25;if(wid(val,z,0)>end-a)over=l.replace(':','');put(val,a,y,z,0)};
-  field('Date of Performance:',v.perf,72,BASE.a,290);field('Date of Submission:',v.sub,72,BASE.b,290);
-  field('Student ID:',v.sid,335.2,BASE.a,580);field('Name:',v.name,336.7,BASE.b,580);field('Group:',v.grp,334.4,BASE.c,580);
-  return o};
-const BASE={title:306.54,q:358.21,a:543.01,b:576.61,c:610.21};
-const vals=()=>Object.fromEntries(ids.map(i=>[i,$(i).value]));
-const NS='http://www.w3.org/2000/svg';
-const el=(n,a,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;return e};
-const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
-const draw=()=>{const v=vals(),o=layout(v);
-  $('sheet').replaceChildren(...RULES.map(([x,y,width,height])=>el('rect',{x,y,width,height,fill:'#000'})),
-   ...o.map(i=>el('text',{x:i.x,y:i.y,'font-size':i.s,'font-weight':i.b?700:400,'font-family':FONT,fill:'#000'},i.t)));
-  say(over?over+': this text is too long for its space. Shorten it before saving.':'',1);return o};
-const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(vals()))}catch{}};
-let old={};try{old=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-const start=s=>{const d={title:'Assignment #1',...old,...s};for(const i of ids)$(i).value=d[i]??'';draw()};
-start();
-window.claude?.hot?.snapshot?.(vals);if(window.claude?.hot?.ready)window.claude.hot.ready(s=>s&&start(s));else if(window.claude?.hot?.data)start(window.claude.hot.data);
-Promise.all(['400','700'].map(w=>document.fonts.load(w+' 20px Tinos'))).then(draw,()=>{});
-$('form').addEventListener('input',()=>{draw();keep()});
-const plain=/^[\x20-\x7e\xa0-\xff–—‘’“”…•]*$/;
-const pdf=()=>{const d=new jspdf.jsPDF({unit:'pt',format:[W,H]});d.setFillColor(0);
-  for(const r of RULES)d.rect(...r,'F');
-  for(const i of draw()){
-    if(plain.test(i.t)){d.setFont('times',i.b?'bold':'normal');d.setFontSize(i.s);d.text(i.t,i.x,i.y)}
-    else{// Bangla, maths symbols: draw sharp as a picture
-      const k=6,c=document.createElement('canvas'),w=wid(i.t,i.s,i.b)+4,h=i.s*1.8;c.width=w*k;c.height=h*k;
-      const g=c.getContext('2d');g.scale(k,k);g.font=(i.b?'700 ':'400 ')+i.s+'px '+FONT;g.fillText(i.t,2,i.s*1.25);
-      d.addImage(c.toDataURL('image/png'),'PNG',i.x-2,i.y-i.s*1.25,w,h)}}
-  return d};
-window.makePdf=pdf;
-let dl;const ready=window.claude?.use?window.claude.use('downloads').then(x=>dl=x,()=>null):Promise.resolve(null);
-$('form').addEventListener('submit',async e=>{e.preventDefault();draw();if(over)return;
-  if(!window.jspdf)return say('The PDF maker did not load. Check your connection and reopen this page.',1);
-  $('save').disabled=true;
-  try{const b=pdf().output('blob');if(!dl){say('Getting ready…');await ready}
-    if(!dl)say('Saving is not available in this view. Open the page on claude.ai and try again.',1);
-    else{const n=(($('title').value||'Assignment').replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').trim()||'Assignment')+' cover.pdf';
-      await dl.save({filename:n,data:b});say('PDF saved.')}}
-  catch{say('The PDF was not saved. Tap Save PDF to try again.',1)}
-  $('save').disabled=false});
-let undo;
-$('next').addEventListener('click',()=>{
-  if(undo){for(const i in undo)$(i).value=undo[i];undo=null;$('next').textContent='Clear for next assignment';draw();keep();return}
-  undo=vals();$('title').value=undo.title.replace(/\d+(?!.*\d)/,n=>+n+1);for(const i of['qs','perf','sub'])$(i).value='';
-  draw();keep();$('next').textContent='Undo clear';say('Name, ID and group are kept.')});
-$('form').addEventListener('input',()=>{undo=null;$('next').textContent='Clear for next assignment'});
-$('sheet').addEventListener('click',e=>{const r=$('sheet').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
-  $(y<275?'top':y<335?'title':y<475?'qs':x<297?(y<560?'perf':'sub'):y<560?'sid':y<595?'name':'grp').focus()});
+<style>
+main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
+.work{display:grid;gap:32px;margin-top:clamp(28px,4vw,44px)}
+/* The sheet stays white in dark mode, because it is paper. */
+#sheet{display:block;width:100%;max-width:380px;margin:auto;aspect-ratio:595.5/842.25;background:#fff;border:1px solid var(--line);cursor:text;font-kerning:none;font-variant-ligatures:none}
+
+/* The form is divided like the sheet: top area, title and questions, then two cells side by side. */
+.parts{background:var(--surface);border:1.5px solid var(--ink)}
+.part{display:grid;gap:18px;align-content:start;padding:clamp(16px,2vw,24px)}
+.part+.part,.pair{border-top:1.5px solid var(--ink)}
+.entry small{font-size:.875rem;font-weight:400;color:var(--mute)}
+.entry textarea{display:block;width:100%;padding:11px 14px;font:inherit;line-height:1.5;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:0;resize:vertical}
+.entry textarea:focus{outline:0;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.entry textarea::placeholder{color:var(--mute);opacity:1}
+.after{margin-top:16px}
+.after .button{min-height:48px}
+#msg{margin-top:12px;width:fit-content}
+#msg:empty{display:none}
+@media(min-width:520px){
+  .pair{display:grid;grid-template-columns:1fr 1fr}
+  .pair .part+.part{border-top:0;border-left:1.5px solid var(--ink)}
 }
-</script></body></html>
+@media(min-width:900px){
+  .work{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,4vw,64px);align-items:start}
+  #sheet{position:sticky;top:24px;width:min(100%,(100vh - 48px)*.707);max-width:600px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<!-- site-header -->
+<main>
+<h1 data-scramble>{{title}}</h1>
+<div class="work">
+<svg id="sheet" viewBox="0 0 595.5 842.25" role="img" aria-label="Cover page preview"></svg>
+<form id="form" autocomplete="off">
+<div class="parts">
+<div class="part">
+<div class="entry"><label for="top">Top area</label><textarea id="top" rows="2" placeholder="Optional"></textarea></div>
+</div>
+<div class="part">
+<div class="entry"><label for="title">Title</label><textarea id="title" rows="1"></textarea></div>
+<div class="entry"><label for="qs">Questions</label><textarea id="qs" rows="5" placeholder="1. First question" aria-describedby="qs-hint"></textarea><small id="qs-hint">Printed as typed. Start a line with 1. or a. or - for a list, and Enter continues it.</small></div>
+</div>
+<div class="pair">
+<div class="part">
+<div class="entry"><label for="perf">Date of Performance</label><input id="perf"></div>
+<div class="entry"><label for="sub">Date of Submission</label><input id="sub"></div>
+</div>
+<div class="part">
+<div class="entry"><label for="sid">Student ID</label><input id="sid"></div>
+<div class="entry"><label for="name">Name</label><input id="name"></div>
+<div class="entry"><label for="grp">Group</label><input id="grp"></div>
+</div>
+</div>
+</div>
+<div class="actions after"><button id="save" type="submit" class="button primary">Save PDF</button><button id="next" type="button" class="button">Clear for next assignment</button></div>
+<p id="msg" class="plain" role="status"></p>
+</form>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script type="module" src="../shared/header.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const IDS = ['top', 'title', 'qs', 'perf', 'sub', 'sid', 'name', 'grp'];
+const KEY = 'cover-v2';
+const OLD_KEY = 'cover-v1';
+const FONT = 'Tinos,"Times New Roman",Times,serif';
+
+/* The sheet, in points. Every cell starts its text the same distance from its left line. */
+const W = 595.5, H = 842.25, LINE = 2.2, PAD = 40, LEAD = 1.3;
+const ROW1 = 274.85, ROW2 = 475.25, COL = 297;
+const RULES = [[0, ROW1, W, LINE], [0, ROW2, W, LINE], [COL, ROW2, LINE, H - ROW2]];
+const TITLE_Y = 306.5, FIELD_Y = 543, FIELD_STEP = 33.6;
+
+const pen = document.createElement('canvas').getContext('2d');
+const fontOf = (size, bold) => `${bold ? 700 : 400} ${size}px ${FONT}`;
+// The PDF has no kerning, so nothing here is measured or drawn with it.
+function widthOf(text, size, bold) {
+  pen.font = fontOf(100, bold);
+  pen.fontKerning = 'none';
+  return pen.measureText(text).width * size / 100;
+}
+
+function wrap(text, size, bold, max) {
+  const out = [];
+  let line = '';
+  for (let word of text.trim().split(/\s+/)) {
+    if (line && widthOf(`${line} ${word}`, size, bold) > max) { out.push(line); line = ''; }
+    while (widthOf(word, size, bold) > max && word.length > 1) {
+      let n = word.length - 1;
+      while (n > 1 && widthOf(word.slice(0, n), size, bold) > max) n--;
+      out.push(word.slice(0, n));
+      word = word.slice(n);
+    }
+    line = line ? `${line} ${word}` : word;
+  }
+  return [...out, line];
+}
+
+// A typed list marker: 1. 1) (1) Q1. a. (ii) - * or •
+const MARK = /^(\s*)(Q?[\d০-৯]{1,3}[.)](?!\d)|\([\da-z]{1,3}\)(?=\s|$)|(?:[a-z]|[ivx]{2,4})[.)](?=\s|$)|[-*•](?=\s|$))\s*(.*)$/i;
+
+function parse(text) {
+  return text.replace(/^(\s*\n)+|\s+$/g, '').split('\n').map((line) => {
+    const m = line.match(MARK);
+    return m ? { deep: !!m[1], mark: m[2].replace(/^[-*]$/, '•'), text: m[3] } : { deep: /^\s/.test(line), mark: '', text: line };
+  });
+}
+
+// Lines of a block at one size. Wrapped lines hang under the text, not under the number.
+function setLines(items, size, bold, max) {
+  const hang = [false, true].map((deep) =>
+    Math.max(0, ...items.filter((i) => i.mark && i.deep === deep).map((i) => widthOf(i.mark, size, bold) + size * 0.45)));
+  return items.flatMap(({ deep, mark, text }) => {
+    const at = deep ? hang[0] || size * 1.5 : 0;
+    const textAt = at + (mark ? hang[+deep] : 0);
+    return wrap(text, size, bold, max - textAt).map((t, i) => ({ list: !!mark, mark: i ? '' : mark, at, textAt, text: t }));
+  });
+}
+
+function fit(items, { size, min, bold, max, room }) {
+  for (;; size -= 0.5) {
+    const lines = setLines(items, size, bold, max);
+    const height = (lines.length - 1) * size * LEAD + size;
+    if (height <= room || size <= min) return { lines, size, height, over: height > room + 1 };
+  }
+}
+
+function layout(v) {
+  const texts = [];
+  const over = [];
+  const put = (text, x, y, size, bold) => { if (text) texts.push({ text, x, y, size, bold }); };
+  const place = ({ lines, size }, x, y, bold, centred) => {
+    const ends = lines.map((l) => l.textAt + widthOf(l.text, size, bold));
+    const listEnd = Math.max(...ends.filter((_, i) => lines[i].list));
+    lines.forEach((l, i) => {
+      // A list is centred as one block, so its numbers stay in line.
+      const left = centred ? W / 2 - (l.list ? listEnd : ends[i] + l.at) / 2 : x;
+      put(l.mark, left + l.at, y + i * size * LEAD, size, bold);
+      put(l.text, left + l.textAt, y + i * size * LEAD, size, bold);
+    });
+  };
+
+  if (v.top.trim()) {
+    const block = fit(parse(v.top), { size: 18, min: 10, bold: true, max: W - PAD * 2, room: 215 });
+    if (block.over) over.push('Top area');
+    place(block, 0, ROW1 / 2 - block.height / 2 + block.size * 0.8, true, true);
+  }
+
+  const title = fit(parse(v.title), { size: 18, min: 12, bold: true, max: W - PAD * 2, room: 66 });
+  if (title.over) over.push('Title');
+  place(title, 0, TITLE_Y, true, true);
+
+  const questionsY = TITLE_Y + (title.lines.length - 1) * title.size * LEAD + 40;
+  const questions = fit(parse(v.qs), { size: 14, min: 9, max: W - PAD * 2, room: ROW2 - questionsY + 2 });
+  if (questions.over) over.push('Questions');
+  place(questions, PAD, questionsY, false, false);
+
+  // Values line up in a column, and share one size when a long one has to shrink.
+  const cell = (x, end, rows) => {
+    const valueX = x + Math.max(...rows.map(([label]) => widthOf(label, 14))) + 6;
+    const values = rows.map(([, id]) => v[id].trim().replace(/\s+/g, ' '));
+    let size = 14;
+    while (size > 8 && values.some((t) => widthOf(t, size) > end - valueX)) size -= 0.25;
+    rows.forEach(([label], i) => {
+      const y = FIELD_Y + i * FIELD_STEP;
+      if (widthOf(values[i], size) > end - valueX) over.push(label.replace(':', ''));
+      put(label, x, y, 14);
+      put(values[i], valueX, y, size);
+    });
+  };
+  cell(PAD, COL - 10, [['Date of Performance:', 'perf'], ['Date of Submission:', 'sub']]);
+  cell(COL + LINE + PAD, W - 16, [['Student ID:', 'sid'], ['Name:', 'name'], ['Group:', 'grp']]);
+  return { texts, over, questionsY };
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function shape(name, attributes, text = '') {
+  const node = document.createElementNS(NS, name);
+  for (const key in attributes) node.setAttribute(key, attributes[key]);
+  node.textContent = text;
+  return node;
+}
+
+const values = () => Object.fromEntries(IDS.map((id) => [id, $(id).value]));
+function say(text, bad) {
+  $('msg').textContent = text;
+  $('msg').classList.toggle('error', !!bad);
+}
+
+let page;
+function draw() {
+  page = layout(values());
+  $('sheet').replaceChildren(
+    ...RULES.map(([x, y, width, height]) => shape('rect', { x, y, width, height, fill: '#000' })),
+    ...page.texts.map((t) => shape('text', { x: t.x, y: t.y, 'font-size': t.size, 'font-weight': t.bold ? 700 : 400, 'font-family': FONT, fill: '#000' }, t.text)),
+  );
+  say(page.over.length ? `Too long for its space: ${page.over.join(', ')}. Shorten it before saving.` : '', true);
+  // The title box grows with its lines.
+  $('title').rows = Math.min(4, $('title').value.split('\n').length);
+}
+
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(values())); } catch { /* kept for this visit only */ } };
+
+// The first version added the numbers itself, so its saved questions get them written in once.
+function fromOld(old) {
+  if (!old) return null;
+  const lines = (old.qs ?? '').split('\n').filter((l) => l.trim());
+  return { ...old, qs: lines.map((l, i) => (MARK.test(l) ? l : `${i + 1}. ${l.trim()}`)).join('\n') };
+}
+const saved = { title: 'Assignment #1', ...(read(KEY) ?? fromOld(read(OLD_KEY))) };
+for (const id of IDS) $(id).value = saved[id] ?? '';
+draw();
+Promise.all([400, 700].map((w) => document.fonts.load(`${w} 20px Tinos`))).then(draw, () => {});
+
+function nextMark(mark) {
+  if (/\d/.test(mark)) return mark.replace(/\d+/, (n) => +n + 1);
+  const letter = mark.match(/^\(?([a-y])[.)]$/i)?.[1];
+  return letter ? mark.replace(letter, String.fromCharCode(letter.charCodeAt(0) + 1)) : mark;
+}
+
+// Enter continues a typed list. Enter on an empty item ends it.
+let typing = false;
+function continueList(e) {
+  if (typing || !['insertLineBreak', 'insertParagraph'].includes(e.inputType)) return;
+  const box = e.target;
+  const { value, selectionStart: at } = box;
+  if (at !== box.selectionEnd) return;
+  const from = value.lastIndexOf('\n', at - 1) + 1;
+  const m = value.slice(from, at).match(MARK);
+  if (!m) return;
+  e.preventDefault();
+  typing = true;
+  const ends = !m[3].trim() && !value.slice(at).split('\n')[0].trim();
+  if (ends) box.setSelectionRange(from, at);
+  // execCommand keeps the browser's own undo working.
+  if (ends) document.execCommand('delete');
+  else document.execCommand('insertText', false, `\n${m[1]}${nextMark(m[2])} `);
+  typing = false;
+}
+for (const id of ['top', 'title', 'qs']) $(id).addEventListener('beforeinput', continueList);
+
+const PLAIN = /^[\x20-\x7e\xa0-\xff–—‘’“”…•]*$/;
+function makePdf() {
+  const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [W, H] });
+  doc.setFillColor(0);
+  for (const rule of RULES) doc.rect(...rule, 'F');
+  for (const { text, x, y, size, bold } of page.texts) {
+    if (PLAIN.test(text)) {
+      doc.setFont('times', bold ? 'bold' : 'normal');
+      doc.setFontSize(size);
+      doc.text(text, x, y);
+      continue;
+    }
+    // Bangla and maths symbols are not in the PDF's own font, so they go in as a sharp picture.
+    const scale = 6, w = widthOf(text, size, bold) + 4, h = size * 1.8;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const g = canvas.getContext('2d');
+    g.scale(scale, scale);
+    g.font = fontOf(size, bold);
+    g.fontKerning = 'none';
+    g.fillText(text, 2, size * 1.25);
+    doc.addImage(canvas.toDataURL('image/png'), 'PNG', x - 2, y - size * 1.25, w, h);
+  }
+  return doc;
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  draw();
+  if (page.over.length) return;
+  if (!window.jspdf) return say('The PDF maker did not load. Check your connection and reopen this page.', true);
+  try {
+    const name = $('title').value.trim().split('\n')[0].replace(/[^\p{L}\p{M}\p{N} _-]/gu, '').trim() || 'Assignment';
+    makePdf().save(`${name} cover.pdf`);
+    say('PDF saved.');
+  } catch {
+    say('The PDF was not saved. Press Save PDF to try again.', true);
+  }
+});
+
+let undo = null;
+const setNext = () => { $('next').textContent = undo ? 'Undo clear' : 'Clear for next assignment'; };
+$('next').addEventListener('click', () => {
+  if (undo) {
+    for (const id of IDS) $(id).value = undo[id];
+    undo = null;
+  } else {
+    undo = values();
+    $('title').value = undo.title.replace(/\d+(?!.*\d)/, (n) => +n + 1);
+    for (const id of ['qs', 'perf', 'sub']) $(id).value = '';
+  }
+  draw();
+  keep();
+  setNext();
+  if (undo && !page.over.length) say('Name, ID and group are kept.');
+});
+$('form').addEventListener('input', () => { undo = null; setNext(); draw(); keep(); });
+
+// Clicking a part of the sheet goes to its box.
+$('sheet').addEventListener('click', (e) => {
+  const box = $('sheet').getBoundingClientRect();
+  const x = (e.clientX - box.left) / box.width * W;
+  const y = (e.clientY - box.top) / box.height * H;
+  const row = Math.max(0, Math.round((y - FIELD_Y + 5) / FIELD_STEP));
+  const id = y < ROW1 ? 'top' : y < page.questionsY - 20 ? 'title' : y < ROW2 ? 'qs'
+    : x < COL ? ['perf', 'sub'][Math.min(row, 1)] : ['sid', 'name', 'grp'][Math.min(row, 2)];
+  $(id).focus();
+});
+</script>
+</body>
+</html>

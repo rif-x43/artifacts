@@ -40,4 +40,5 @@ build script. No packages, backend or accounts. Decisions and their reasons are 
 - Keep it minimal: no white and yellow outlines together, no border on logos, and rarely used settings stay folded.
 - Small interactions take 150 to 250ms, theme reveals 400 to 700ms. Reduced motion makes everything instant.
 - Use the variables in `shared/base.css`, not new colours. Everything works by keyboard and at 360px.
-- Imported artifacts keep their own design and get only the "Back to hub" button.
+- Imported artifacts keep their own design and get only the "Back to hub" button. The assignment cover page began as one
+  and now belongs to the site, so it follows this design. Its printed sheet keeps Tinos.
