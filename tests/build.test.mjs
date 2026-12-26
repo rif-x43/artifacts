@@ -1,0 +1,99 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { addBackButton, build, checkEnvelope, checkMeta, findArtifacts, renderCard } from '../scripts/build.mjs';
+
+const FIXTURES = path.resolve('tests/fixtures/artifacts');
+const meta = { title: 'T', description: 'D', category: 'Study', date: '2026-01-02', protected: false };
+const b64 = (n) => Buffer.alloc(n, 7).toString('base64');
+const envelope = { v: 1, cipher: 'AES-GCM', kdf: 'PBKDF2-SHA256', iterations: 600000, salt: b64(16), iv: b64(12), data: b64(64) };
+
+function tree(t, files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifacts-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const [name, body] of Object.entries(files)) {
+    const file = path.join(dir, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body));
+  }
+  return dir;
+}
+const errorsFor = (t, files) => findArtifacts(tree(t, files)).errors.join('\n');
+
+test('builds the fixtures into a working site', (t) => {
+  const out = path.join(tree(t, {}), 'site');
+  build({ artifactsDir: FIXTURES, out });
+  const home = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  assert.match(home, /href="port-notes\/"/);
+  assert.match(home, /data-nested hidden>\s*<h2><a href="sample-team\/alpha\/"/);
+  assert.match(home, /data-filter="CTF"/);
+  assert.doesNotMatch(home, /data-filter="Hackathon"/, 'empty categories are hidden');
+  assert.doesNotMatch(home, /\{\{/);
+  for (const [, ref] of home.matchAll(/(?:href|src)="((?:hub|shared)\/[^"]+)"/g)) {
+    assert.ok(fs.existsSync(path.join(out, ref)), `${ref} exists`);
+  }
+  assert.match(fs.readFileSync(path.join(out, 'sample-team/alpha/index.html'), 'utf8'), /href="\.\.\/\.\.\/">.*Back to hub/s);
+  assert.doesNotMatch(fs.readFileSync(path.join(FIXTURES, 'port-notes/source/index.html'), 'utf8'), /Back to hub/);
+});
+
+test('an empty hub still builds', (t) => {
+  const dir = tree(t, {});
+  build({ artifactsDir: path.join(dir, 'none'), out: path.join(dir, 'site') });
+  assert.match(fs.readFileSync(path.join(dir, 'site/index.html'), 'utf8'), /data-empty/);
+});
+
+test('a failed build leaves the previous site alone', (t) => {
+  const dir = tree(t, { 'a/x/meta.json': '{', 'site/index.html': 'old' });
+  assert.throws(() => build({ artifactsDir: path.join(dir, 'a'), out: path.join(dir, 'site') }), /Build stopped/);
+  assert.equal(fs.readFileSync(path.join(dir, 'site/index.html'), 'utf8'), 'old');
+});
+
+test('meta.json is checked', () => {
+  assert.deepEqual(checkMeta(meta), []);
+  assert.deepEqual(checkMeta({ ...meta, claudeUrl: '' }), []);
+  for (const bad of [{ title: ' ' }, { description: 3 }, { category: 'Misc' }, { date: '2026-02-30' }, { date: '1/2/26' },
+    { protected: 'yes' }, { claudeUrl: 'javascript:alert(1)' }, { claudeUrl: 'https://claude.ai.evil.test/x' }, { phone: '1' }]) {
+    assert.equal(checkMeta({ ...meta, ...bad }).length, 1, JSON.stringify(bad));
+  }
+  assert.equal(checkMeta(null).length, 1);
+});
+
+test('text from meta.json is escaped', () => {
+  const html = renderCard({ ...meta, title: '<img src=x>"', slug: 'x', source: 's', parent: null });
+  assert.doesNotMatch(html, /<img/);
+});
+
+test('folder problems are reported', (t) => {
+  assert.match(errorsFor(t, { 'a/source/index.html': 'x' }), /no meta\.json/);
+  assert.match(errorsFor(t, { 'a/meta.json': meta }), /needs source\/index\.html/);
+  assert.match(errorsFor(t, { 'My Page/meta.json': meta }), /lowercase/);
+  assert.match(errorsFor(t, { 'shared/meta.json': meta }), /used by the site/);
+  assert.match(errorsFor(t, { 'a/meta.json': meta, 'a/source/index.html': 'x', 'a/source/b/c.js': '', 'a/b/meta.json': meta }), /clashes/);
+  assert.equal(errorsFor(t, { 'a/meta.json': { ...meta, claudeUrl: 'https://claude.ai/x' } }), '');
+});
+
+test('a protected artifact only builds with encrypted data', (t) => {
+  const base = { 'a/meta.json': { ...meta, protected: true }, 'a/source/index.html': 'x' };
+  assert.equal(errorsFor(t, base), '', 'first use: no data file yet');
+  assert.equal(errorsFor(t, { ...base, 'a/source/team.enc.json': envelope }), '');
+  assert.match(errorsFor(t, { ...base, 'a/source/team.enc.json': { members: [] } }), /not an encrypted file/);
+  assert.match(errorsFor(t, { ...base, 'a/source/team.json': { members: [] } }), /not allowed/);
+  assert.match(errorsFor(t, { ...base, 'a/source/team.enc (1).json': envelope }), /not allowed/);
+  assert.match(errorsFor(t, { ...base, 'a/source/deep/notes.txt': 'x' }), /not allowed/);
+});
+
+test('weak or altered encrypted files are rejected', () => {
+  assert.deepEqual(checkEnvelope(JSON.stringify(envelope)), []);
+  for (const bad of [{ iterations: 1000 }, { salt: b64(8) }, { iv: b64(16) }, { data: '' }, { data: 'plain text!' }, { name: 'x' }, { cipher: 'none' }]) {
+    assert.equal(checkEnvelope(JSON.stringify({ ...envelope, ...bad })).length, 1, JSON.stringify(bad));
+  }
+  assert.equal(checkEnvelope('nope').length, 1);
+});
+
+test('the back button goes before the last </body>', () => {
+  const html = addBackButton('<body><script>"</body>"</script>hi</BODY></html>', '../');
+  assert.ok(html.indexOf('Back to hub') > html.indexOf('hi'));
+  assert.match(addBackButton('<p>fragment', '../'), /fragment[\s\S]*Back to hub/);
+});

@@ -1,0 +1,12 @@
+{
+  "name": "artifacts",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "serve": "node scripts/serve.mjs",
+    "demo": "node scripts/serve.mjs --demo"
+  }
+}

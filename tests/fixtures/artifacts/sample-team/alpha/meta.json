@@ -1,0 +1,7 @@
+{
+  "title": "Alpha Page",
+  "description": "A protected page inside a parent",
+  "category": "Team",
+  "date": "2026-12-20",
+  "protected": true
+}
