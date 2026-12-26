@@ -11,13 +11,12 @@
 <style>
 main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 .work{display:grid;gap:32px;margin-top:clamp(28px,4vw,44px)}
-/* The sheet stays white in dark mode, because it is paper. */
 #sheet{display:block;width:100%;max-width:380px;margin:auto;aspect-ratio:595.5/842.25;background:#fff;border:1px solid var(--line);cursor:text;font-kerning:none;font-variant-ligatures:none}
 
 /* The form is divided like the sheet: top area, title and questions, then two cells side by side. */
-.parts{background:var(--surface);border:1.5px solid var(--ink)}
+.parts{background:var(--surface);border:1.5px solid var(--frame,var(--ink))}
 .part{display:grid;gap:18px;align-content:start;padding:clamp(16px,2vw,24px)}
-.part+.part,.pair{border-top:1.5px solid var(--ink)}
+.part+.part,.pair{border-top:1.5px solid var(--frame,var(--ink))}
 .entry small{font-size:.875rem;font-weight:400;color:var(--mute)}
 .entry textarea{display:block;width:100%;padding:11px 14px;font:inherit;line-height:1.5;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:0;resize:vertical}
 .entry textarea:focus{outline:0;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
@@ -26,9 +25,16 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 .after .button{min-height:48px}
 #msg{margin-top:12px;width:fit-content}
 #msg:empty{display:none}
+
+/* Dark: filled boxes and faint lines in place of white outlines, and paper that does not glare. The PDF stays white. */
+[data-theme=dark] #sheet{background:#dedede;border-color:transparent}
+[data-theme=dark] .parts{--frame:var(--line)}
+[data-theme=dark] .entry :is(input,textarea):not(:focus){background:var(--fill);border-color:var(--line)}
+[data-theme=dark] .entry :is(input,textarea):focus{background:var(--fill)}
+[data-theme=dark] #next:not(:hover){background:var(--fill);border-color:var(--line)}
 @media(min-width:520px){
   .pair{display:grid;grid-template-columns:1fr 1fr}
-  .pair .part+.part{border-top:0;border-left:1.5px solid var(--ink)}
+  .pair .part+.part{border-top:0;border-left:1.5px solid var(--frame,var(--ink))}
 }
 @media(min-width:900px){
   .work{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,4vw,64px);align-items:start}

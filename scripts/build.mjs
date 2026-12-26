@@ -198,6 +198,14 @@ export function renderHome(template, artifacts) {
 // Imported pages have neither.
 export const isSitePage = (html) => html.includes('<!-- site-header -->');
 
+// Goes to the parent's page when there is one, and to the home page otherwise.
+function backLink(artifact, hubPath) {
+  let to = artifact.parent;
+  while (to && !to.source) to = to.parent;
+  const href = to ? '../'.repeat(artifact.slug.split('/').length - to.slug.split('/').length) : hubPath;
+  return `\n<a class="back plain" href="${href}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1 3 6l5 5"/></svg>${to ? escapeHtml(to.title) : 'All artifacts'}</a>`;
+}
+
 export function fillSitePage(html, hubPath, { artifact, nested = [] } = {}) {
   const partial = (name) =>
     fs.readFileSync(path.join(ROOT, 'scripts', 'partials', `${name}.html`), 'utf8').trim().replaceAll('{{hub}}', hubPath);
@@ -206,7 +214,7 @@ export function fillSitePage(html, hubPath, { artifact, nested = [] } = {}) {
     .replace(/\{\{(title|description|id)\}\}/g, (all, key) => (key in details ? escapeHtml(details[key]) : all))
     .replace('<!-- logo -->', () => (artifact?.logo ? `<img class="logo" src="${escapeHtml(artifact.logo)}" alt="Team logo">` : ''))
     .replace('<!-- site-head -->', () => partial('head').replaceAll('="./', '="'))
-    .replace('<!-- site-header -->', () => partial('header'))
+    .replace('<!-- site-header -->', () => partial('header') + (artifact ? backLink(artifact, hubPath) : ''))
     .replace('<!-- nested-cards -->', () => nested.join('\n'));
 }
 

@@ -59,6 +59,8 @@ event forms fast. Static files only: no backend, database or accounts.
 ## Assignment cover page
 - It began as an import. It now uses the site's theme, is edited here, and no longer links to the Claude original.
 - The form follows the order and the cells of the printed sheet. Only the sheet itself uses Tinos.
+- White outlines in dark mode looked like an inverted page, so there the boxes are filled, the lines are faint and the
+  sheet preview is a light grey. The PDF is always white.
 - Numbers are typed, not added. Lines that start with a number, letter or dash get a hanging indent, and Enter continues them.
 
 ## Design
@@ -71,6 +73,7 @@ event forms fast. Static files only: no backend, database or accounts.
   a second twice in a row stops using that effect. Reduced motion and unsupported browsers switch at once.
 - The cord is a simulated bead chain. A tap or a pull downwards works it. Pushing it up, a sideways drag or a
   pull that is too short does nothing.
+- Every page but the home page has a link back under the header, to its parent's page or to the home page. The build adds it.
 - The dot grid is on every page of the site itself, never on imported artifacts, and draws only while something moves.
 - Buttons fill black on light and white on dark when hovered. Cards lift and draw a yellow line. Yellow fills mean copied,
   chosen or the main action. Growing circles were tried on every button and felt like too much.
