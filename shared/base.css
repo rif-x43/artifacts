@@ -1,0 +1,54 @@
+/* Design system for pages that belong to the site. Imported artifacts never load this file. */
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin.woff2) format("woff2");font-weight:400 900;font-stretch:100% 125%;font-display:swap}
+
+:root{
+  color-scheme:light;
+  --bg:#fff;--ink:#0a0a0a;--mute:#595959;--line:#d9d9d9;--dot:#d6d6d6;
+  --yellow:#ffc800;--on-yellow:#0a0a0a;
+  --gutter:clamp(20px,5vw,72px);
+  --quick:.18s cubic-bezier(.2,.7,.2,1);
+}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a0a0a;--ink:#f5f5f5;--mute:#a6a6a6;--line:#2e2e2e;--dot:#2c2c2c}
+
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:400 16px/1.55 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}
+h1{font-size:clamp(3rem,10vw,7rem);font-weight:800;font-stretch:122%;letter-spacing:-.035em;line-height:.95}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:var(--gutter);top:-80px;z-index:3;padding:10px 16px;background:var(--yellow);color:var(--on-yellow);font-weight:600}
+.skip:focus{top:12px}
+
+/* Header. main starts low enough that the cord never reaches the content, even when pulled. */
+.site-header{position:relative;height:80px;display:flex;align-items:center;padding:0 var(--gutter)}
+.brand{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;font-stretch:112%;text-decoration:none}
+.mark{width:28px;height:28px;overflow:visible}
+.mark .y{fill:var(--yellow);transform-origin:12px 15px;transform-box:view-box}
+.cord{position:absolute;top:0;right:calc(var(--gutter) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;-webkit-tap-highlight-color:transparent;view-transition-name:cord}
+.cord svg{display:block;width:44px;height:92px;overflow:visible;pointer-events:none}
+.cord .knob{fill:var(--yellow);stroke:var(--ink);stroke-width:1.5}
+.cord .string{stroke:var(--ink);stroke-width:1.5}
+.cord:focus-visible{outline-offset:-3px}
+
+/* Theme reveals. Each effect in reveals.js animates these layers. */
+::view-transition{pointer-events:none}
+::view-transition-group(root),::view-transition-group(cord),::view-transition-image-pair(root),::view-transition-image-pair(cord),
+::view-transition-old(root),::view-transition-new(root),::view-transition-new(cord){animation:none}
+::view-transition-old(root),::view-transition-new(root){mix-blend-mode:normal}
+::view-transition-old(cord){display:none}
+html[data-reveal=ink]::view-transition-new(root){mask:var(--ink-shape) no-repeat 0 0/0 0}
+html[data-reveal=decrypt]::view-transition-old(root){z-index:1}
+.scrambling{color:transparent!important}
+.scramble-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--ink)}
+.scramble-layer span{position:absolute;text-align:center;white-space:pre}
+
+@media(prefers-reduced-motion:no-preference){
+  @media(hover:hover){.brand:hover .y{animation:hop .25s ease-out}}
+  .brand.hop .y{animation:hop .25s ease-out}
+}
+@keyframes hop{40%{transform:translateY(-3px) rotate(8deg)}75%{transform:translateY(0) rotate(-2deg)}}

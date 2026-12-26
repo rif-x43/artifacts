@@ -1,0 +1,53 @@
+.dots{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+/* Text that sits straight on the grid gets a plain backing, so no dot shows through it. */
+.brand,.intro p,.none,.empty{background:var(--bg);box-shadow:0 0 0 6px var(--bg)}
+main{padding:clamp(48px,8vw,104px) var(--gutter) 112px;max-width:1520px;margin:auto}
+.intro{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:20px 48px}
+.intro p{max-width:30ch;color:var(--mute);font-size:1.125rem;line-height:1.45}
+
+.find{display:none;margin-top:clamp(40px,6vw,72px)}
+.js .find{display:block}
+.search{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;background:var(--bg);border:1.5px solid var(--ink)}
+.search:focus-within{box-shadow:0 0 0 3px var(--yellow)}
+.search svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.search input{flex:1;min-width:0;height:100%;border:0;background:none;outline:0;font-size:1.125rem;appearance:none}
+.search input::placeholder{color:var(--mute);opacity:1}
+.search kbd{font:inherit;color:var(--mute);border:1px solid var(--line);padding:0 9px}
+.search:focus-within kbd{visibility:hidden}
+@media(hover:none){.search kbd{display:none}}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{min-height:44px;padding:0 16px;background:var(--bg);border:1px solid var(--line);transition:border-color var(--quick),background-color var(--quick)}
+.chip span{color:var(--mute);margin-left:4px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:var(--on-yellow);font-weight:600}
+.chip[aria-pressed=true] span{color:inherit}
+
+.cards{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.cards:focus{outline:0}
+.card{position:relative;display:flex;flex-direction:column;gap:8px;min-height:188px;padding:24px;background:var(--bg);border:1px solid var(--line);transition:transform var(--quick)}
+.card::after{content:"";position:absolute;inset:auto -1px -1px;height:4px;background:var(--yellow);transform:scaleX(0);transform-origin:left;transition:transform .22s cubic-bezier(.2,.7,.2,1)}
+.card h2{display:flex;justify-content:space-between;gap:12px;font-size:1.375rem;font-weight:700;font-stretch:114%;letter-spacing:-.01em;line-height:1.2}
+.card h2 a{text-decoration:none;min-width:0;overflow-wrap:anywhere}
+.card h2 a::before{content:"";position:absolute;inset:0}
+.card h2 a:focus-visible{outline:0}
+.card:has(h2 a:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
+.card p{color:var(--mute)}
+.card .lock{flex:none;margin-top:4px}
+.card .meta{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;margin-top:auto;padding-top:12px;font-size:.875rem;color:var(--mute)}
+.card .meta span:first-child{color:var(--ink);font-weight:600}
+.card .claude{position:relative;z-index:1;margin:-12px 0 -12px auto;padding:12px 0;text-underline-offset:3px}
+.card .claude:hover{color:var(--ink)}
+@media(hover:hover){
+  .chip:hover{border-color:var(--ink)}
+  .card:hover{transform:translateY(-3px)}
+  .card:hover::after{transform:scaleX(1)}
+}
+.card:has(:focus-visible)::after,.card:active::after{transform:scaleX(1)}
+
+.none,.empty{margin-top:32px;font-size:1.125rem}
+.none button{min-height:44px;padding:0;background:none;border:0;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.empty{display:none}
+[data-empty] .empty{display:block}
+[data-empty] :is(.find,.cards){display:none}
+
+@media(prefers-reduced-motion:reduce){.card,.card::after,.chip{transition:none}.card:hover{transform:none}}
