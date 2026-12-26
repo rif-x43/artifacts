@@ -24,12 +24,13 @@ main{padding:clamp(48px,8vw,104px) var(--gutter) 112px;max-width:var(--page);mar
 .card{position:relative;display:flex;flex-direction:column;gap:8px;min-height:188px;padding:24px;background:var(--surface);border:1px solid var(--line);transition:transform var(--quick),color var(--quick)}
 .card.lit :is(p,.meta),.card.lit .meta :is(span,a){color:inherit}
 .card h2{display:flex;justify-content:space-between;gap:12px;font-size:1.375rem;line-height:1.25}
+.card .logo{width:44px;height:44px;padding:4px;margin:-4px 0}
 .card h2 a{text-decoration:none;min-width:0;overflow-wrap:anywhere}
 .card h2 a::before{content:"";position:absolute;inset:0}
 .card h2 a:focus-visible{outline:0}
 .card:has(h2 a:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
 .card p{color:var(--mute)}
-.card .lock{flex:none;margin-top:4px}
+.card .lock{flex:none;margin:4px 0 0 auto}
 .card .meta{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;margin-top:auto;padding-top:12px;font-size:.875rem;color:var(--mute)}
 .card .meta>span{color:var(--ink);font-weight:600}
 .card .links{display:flex;gap:16px;margin-left:auto}

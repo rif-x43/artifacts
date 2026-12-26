@@ -17,8 +17,8 @@ event forms fast. Static files only: no backend, database or accounts.
 
 ## Protection
 - AES-GCM with a PBKDF2-SHA256 key, 600,000 or more iterations, and a new salt and IV on every save.
-- A protected artifact's data file is named after its folder, such as `ctf.enc.json`. Beside page code, nothing
-  else may be in its `source/`. A renamed download, plain data or another team's file stops the build.
+- A protected artifact's data file is named after its folder, such as `ctf.enc.json`. Beside page code and
+  its logo, nothing else may be in its `source/`. A renamed download, plain data or another team's file stops the build.
 - Passphrases are at least 8 characters. Encrypted files are public and stay in git history, so changing a
   passphrase does not protect copies that were already uploaded.
 - Data is padded before encryption, so the file size does not give away the number of members.
@@ -32,7 +32,8 @@ event forms fast. Static files only: no backend, database or accounts.
   `source/index.html` with nothing changed. Its title and id come from the folder and `meta.json`, and the parent page lists it by itself.
 - Each team can add and remove its own fields. The list is saved in the encrypted data, and files without one use
   the starting fields in `shared/team.js`.
-- A team can have a logo. It is saved in the encrypted data too, so it only shows once unlocked.
+- A team can have a public logo, `<folder>-logo.png`, shown on its card and page. The page redraws a chosen picture
+  as a PNG, which drops hidden photo data, and it is uploaded separately from the encrypted file.
 - If the data file is missing, the page shows an empty form and asks for a passphrase twice.
 - Saving encrypts in the browser, checks that the new file opens, downloads it, and links to the GitHub upload
   page for its folder.

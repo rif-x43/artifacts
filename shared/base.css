@@ -32,6 +32,9 @@ button{cursor:pointer}
 /* Text that sits straight on the grid gets a plain backing, so no dot shows through it. */
 .brand,.intro p,.none,.empty,.editing,.plain{background:var(--bg);box-shadow:0 0 0 6px var(--bg)}
 
+/* Logos sit on white in both themes, because most are drawn for a white page. */
+.logo{flex:none;padding:6px;background:#fff;border:1px solid var(--line);object-fit:contain}
+
 /* Hover floods. hover.js picks where the circles start, and they grow until they cover the element. */
 @property --r{syntax:"<length>";inherits:false;initial-value:0px}
 .button,.chip,.card,.field,.spot{position:relative;isolation:isolate;transition:color var(--quick),border-color var(--quick)}

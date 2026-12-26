@@ -79,14 +79,24 @@ const listFiles = (dir) =>
     .filter((f) => !f.isDirectory())
     .map((f) => path.relative(dir, path.join(f.parentPath, f.name)).split(path.sep).join('/'));
 
-// The data file is named after its folder, so a file uploaded to the wrong team stops the build.
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const logoFile = (slug) => `${slug.split('/').pop()}-logo.png`;
+
+// Both files are named after their folder, so one uploaded to the wrong team stops the build.
+// The logo is public. Everything else about a team belongs in the encrypted file.
 function checkProtected(sourceDir, folder) {
   const dataFile = `${folder}.enc.json`;
   const errors = [];
   for (const file of listFiles(sourceDir)) {
     if (PAGE_FILE.test(file)) continue;
+    if (file === logoFile(folder)) {
+      const bytes = fs.readFileSync(path.join(sourceDir, file));
+      if (!bytes.subarray(0, 8).equals(PNG)) errors.push(`source/${file} is not a PNG image`);
+      if (bytes.length > 1000000) errors.push(`source/${file} is larger than 1 MB`);
+      continue;
+    }
     if (file !== dataFile) {
-      errors.push(`source/${file} is not allowed in a protected artifact. Its encrypted data must be named exactly ${dataFile}`);
+      errors.push(`source/${file} is not allowed in a protected artifact. Its encrypted data must be named exactly ${dataFile}, and its public logo ${logoFile(folder)}`);
       continue;
     }
     for (const e of checkEnvelope(fs.readFileSync(path.join(sourceDir, file), 'utf8'))) errors.push(`source/${file} ${e}`);
@@ -119,7 +129,8 @@ export function findArtifacts(dir) {
         if (!hosted && !hasSource && !meta?.claudeUrl) fail('needs source/index.html, or a claudeUrl to link to');
         if (hasSource && meta?.protected === true) checkProtected(source, slug.split('/').pop()).forEach(fail);
         if (!problems.length) {
-          self = { ...meta, slug, source: hosted ? source : null, parent };
+          const logo = meta.protected && hosted && fs.existsSync(path.join(source, logoFile(slug))) ? logoFile(slug) : null;
+          self = { ...meta, slug, source: hosted ? source : null, parent, logo };
           found.push(self);
         }
       }
@@ -162,7 +173,7 @@ export function renderCard(a, within = '') {
   const edit = `<a class="edit" href="${REPO}/edit/main/artifacts/${e(a.slug)}/meta.json" target="_blank" rel="noopener noreferrer">Edit<span class="sr"> details of ${e(a.title)}</span></a>`;
   const place = nested ? `In ${a.parent.title}` : a.category;
   return `<li class="card" data-category="${e(a.category)}" data-search="${e(search)}"${nested ? ' data-nested hidden' : ''}>
-  <h2><a href="${e(href)}" data-scramble>${e(a.title)}</a>${a.protected ? LOCK : ''}</h2>
+  <h2>${a.logo ? `<img class="logo" src="${e(href + a.logo)}" alt="">` : ''}<a href="${e(href)}" data-scramble>${e(a.title)}</a>${a.protected ? LOCK : ''}</h2>
   <p>${e(a.description)}</p>
   <div class="meta"><span>${e(place)}</span><time datetime="${e(a.date)}">${formatDate(a.date)}</time><span class="links">${claude}${edit}</span></div>
 </li>`;
@@ -194,6 +205,7 @@ export function fillSitePage(html, hubPath, { artifact, nested = [] } = {}) {
   const details = artifact ? { title: artifact.title, description: artifact.description, id: artifact.slug } : {};
   return html
     .replace(/\{\{(title|description|id)\}\}/g, (all, key) => (key in details ? escapeHtml(details[key]) : all))
+    .replace('<!-- logo -->', () => (artifact?.logo ? `<img class="logo" src="${escapeHtml(artifact.logo)}" alt="Team logo">` : ''))
     .replace('<!-- site-head -->', () => partial('head').replaceAll('="./', '="'))
     .replace('<!-- site-header -->', () => partial('header'))
     .replace('<!-- nested-cards -->', () => nested.join('\n'));
