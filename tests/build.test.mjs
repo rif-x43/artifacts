@@ -77,10 +77,11 @@ test('folder problems are reported', (t) => {
 test('a protected artifact only builds with encrypted data', (t) => {
   const base = { 'a/meta.json': { ...meta, protected: true }, 'a/source/index.html': 'x' };
   assert.equal(errorsFor(t, base), '', 'first use: no data file yet');
-  assert.equal(errorsFor(t, { ...base, 'a/source/team.enc.json': envelope }), '');
-  assert.match(errorsFor(t, { ...base, 'a/source/team.enc.json': { members: [] } }), /not an encrypted file/);
+  assert.equal(errorsFor(t, { ...base, 'a/source/a.enc.json': envelope }), '');
+  assert.match(errorsFor(t, { ...base, 'a/source/a.enc.json': { members: [] } }), /not an encrypted file/);
+  assert.match(errorsFor(t, { ...base, 'a/source/b.enc.json': envelope }), /named exactly a\.enc\.json/, 'uploaded to the wrong team');
   assert.match(errorsFor(t, { ...base, 'a/source/team.json': { members: [] } }), /not allowed/);
-  assert.match(errorsFor(t, { ...base, 'a/source/team.enc (1).json': envelope }), /not allowed/);
+  assert.match(errorsFor(t, { ...base, 'a/source/a.enc (1).json': envelope }), /not allowed/);
   assert.match(errorsFor(t, { ...base, 'a/source/deep/notes.txt': 'x' }), /not allowed/);
 });
 
@@ -96,4 +97,19 @@ test('the back button goes before the last </body>', () => {
   const html = addBackButton('<body><script>"</body>"</script>hi</BODY></html>', '../');
   assert.ok(html.indexOf('Back to hub') > html.indexOf('hi'));
   assert.match(addBackButton('<p>fragment', '../'), /fragment[\s\S]*Back to hub/);
+});
+
+test('the real artifacts build, with Team Data listing its teams', (t) => {
+  const out = path.join(tree(t, {}), 'site');
+  build({ out });
+  const parent = fs.readFileSync(path.join(out, 'team-data/index.html'), 'utf8');
+  assert.match(parent, /<a href="ctf\/"/);
+  assert.match(parent, /<a href="hackathon\/"/);
+  assert.doesNotMatch(parent, /<!-- |\{\{|Back to hub/);
+  for (const page of ['team-data', 'team-data/ctf', 'team-data/hackathon']) {
+    const html = fs.readFileSync(path.join(out, page, 'index.html'), 'utf8');
+    for (const [, ref] of html.matchAll(/(?:href|src)="(\.\.\/[^"]*)"/g)) {
+      assert.ok(fs.existsSync(path.join(out, page, ref)), `${page}: ${ref} exists`);
+    }
+  }
 });
