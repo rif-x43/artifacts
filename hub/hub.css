@@ -21,15 +21,16 @@ main{padding:clamp(48px,8vw,104px) var(--gutter) 112px;max-width:var(--page);mar
 
 .cards{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
 .cards:focus{outline:0}
-.card{position:relative;display:flex;flex-direction:column;gap:8px;min-height:188px;padding:24px;background:var(--surface);border:1px solid var(--line);transition:transform var(--quick),color var(--quick)}
-.card.lit :is(p,.meta),.card.lit .meta :is(span,a){color:inherit}
+.card{position:relative;display:flex;flex-direction:column;gap:8px;min-height:188px;padding:24px;background:var(--surface);border:1px solid var(--line);transition:transform var(--quick)}
+.card::after{content:"";position:absolute;inset:auto -1px -1px;height:4px;background:var(--yellow);transform:scaleX(0);transform-origin:left;transition:transform .22s cubic-bezier(.2,.7,.2,1)}
 .card h2{display:flex;justify-content:space-between;gap:12px;font-size:1.375rem;line-height:1.25}
+.card .logo{width:44px;height:44px;padding:4px;margin:-4px 0}
 .card h2 a{text-decoration:none;min-width:0;overflow-wrap:anywhere}
 .card h2 a::before{content:"";position:absolute;inset:0}
 .card h2 a:focus-visible{outline:0}
 .card:has(h2 a:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
 .card p{color:var(--mute)}
-.card .lock{flex:none;margin-top:4px}
+.card .lock{flex:none;margin:4px 0 0 auto}
 .card .meta{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;margin-top:auto;padding-top:12px;font-size:.875rem;color:var(--mute)}
 .card .meta>span{color:var(--ink);font-weight:600}
 .card .links{display:flex;gap:16px;margin-left:auto}
@@ -43,7 +44,9 @@ main:has(#editing:checked) .card .edit{display:block}
 .editing input{width:18px;height:18px;margin:0;accent-color:var(--yellow)}
 @media(hover:hover){
   .card:hover{transform:translateY(-3px)}
+  .card:hover::after{transform:scaleX(1)}
 }
+.card:has(:focus-visible)::after,.card:active::after{transform:scaleX(1)}
 
 .none,.empty{margin-top:32px;font-size:1.125rem}
 .none button{min-height:44px;padding:0;background:none;border:0;font-weight:600;text-decoration:underline;text-underline-offset:4px}
@@ -51,4 +54,4 @@ main:has(#editing:checked) .card .edit{display:block}
 [data-empty] .empty{display:block}
 [data-empty] :is(.find,.cards,.editing){display:none}
 
-@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.card,.card::after{transition:none}.card:hover{transform:none}}

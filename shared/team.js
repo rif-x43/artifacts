@@ -1,7 +1,7 @@
 // A team page: unlock, copy, edit and save. Decrypted data lives only in this module's variables
 // and the page itself, and lock() clears both.
 import { aimFlood } from './hover.js';
-import { readLogo, safeLogo } from './logo.js';
+import { makeLogo } from './logo.js';
 import { reducedMotion } from './reveals.js';
 import { MIN_PASSPHRASE, open, seal, suggestPassphrase, toSecret, WrongPassphrase } from './vault.js';
 
@@ -34,6 +34,11 @@ const title = main.querySelector('h1');
 const id = main.dataset.id;
 const fileName = `${id.split('/').pop()}.enc.json`;
 const folder = `artifacts/${id}/source`;
+const uploadPage = `${REPO}/upload/main/${folder}`;
+const logoName = `${id.split('/').pop()}-logo.png`; // public, unlike the data
+const hasLogo = Boolean(main.querySelector('.logo'));
+// Logos were first saved inside the encrypted data. One found there is kept until a public one replaces it.
+const oldLogo = () => (!hasLogo && /^data:image\/(png|jpeg|webp);base64,[\w+/]+=*$/.test(team?.logo) ? team.logo : null);
 const metaLink = `${REPO}/edit/main/artifacts/${id}/meta.json`;
 
 let file = null; // the encrypted file, as downloaded
@@ -69,19 +74,21 @@ function icon(name) {
   return svg;
 }
 function padlock() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 48 60');
+  const svg = icon('copy');
+  svg.setAttribute('viewBox', '0 0 18 22');
   svg.setAttribute('class', 'padlock');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const [name, d] of [['shackle', 'M12 32V17a12 12 0 0 1 24 0v15'], ['body', 'M7 27h34a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V30a3 3 0 0 1 3-3z'], ['hole', 'M24 36a4 4 0 0 1 2 7.5V49h-4v-5.500a4 4 0 0 1 2-7.500z']]) {
-    const path = document.createElementNS(svg.namespaceURI, 'path');
-    path.setAttribute('class', name);
-    path.setAttribute('d', d);
-    svg.append(path);
-  }
+  const shackle = svg.firstChild;
+  shackle.setAttribute('class', 'shackle');
+  shackle.setAttribute('d', 'M4 11V6a5 5 0 0 1 10 0v5');
+  const body = shackle.cloneNode();
+  body.removeAttribute('class');
+  body.setAttribute('d', 'M1 9h16v13H1z');
+  svg.append(body);
   return svg;
 }
 const button = (text, onclick, props = {}) => h('button', { type: 'button', class: 'button', onclick, ...props }, text);
+
+const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
 
 const status = h('p', { class: 'sr', role: 'status' });
 const view = h('div', { class: 'view' });
@@ -168,26 +175,26 @@ const fieldGrid = (fields, values) =>
 
 // Locked
 
-function passphraseField(label, props = {}) {
-  const input = h('input', { id: props.id, type: 'password', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', oninput: props.oninput });
-  const reveal = h('button', { type: 'button', class: 'reveal', 'aria-pressed': 'false', 'aria-label': 'Show passphrase', onclick: () => setShown(input.type === 'password') }, 'Show');
+function revealButton(input) {
+  const el = h('button', { type: 'button', class: 'reveal', 'aria-pressed': 'false', 'aria-label': 'Show passphrase', onclick: () => setShown(input.type === 'password') }, 'Show');
   function setShown(shown) {
     input.type = shown ? 'text' : 'password';
-    reveal.textContent = shown ? 'Hide' : 'Show';
-    reveal.setAttribute('aria-pressed', String(shown));
+    el.textContent = shown ? 'Hide' : 'Show';
+    el.setAttribute('aria-pressed', String(shown));
   }
-  return { el: h('div', { class: 'entry' }, h('label', { for: props.id }, label), h('div', { class: 'secret' }, input, reveal)), input, setShown };
+  return { el, setShown };
+}
+
+function passphraseField(label, props = {}) {
+  const input = h('input', { id: props.id, type: 'password', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const { el, setShown } = revealButton(input);
+  return { el: h('div', { class: 'entry' }, h('label', { for: props.id }, label), h('div', { class: 'secret' }, input, el)), input, setShown };
 }
 
 function showLocked() {
   const lockIcon = padlock();
-  // Every key pressed nudges the padlock a random way.
-  const nudge = () => {
-    if (reducedMotion.matches) return;
-    const turn = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6);
-    lockIcon.animate({ rotate: ['0deg', `${turn}deg`, `${-turn / 3}deg`, '0deg'] }, { duration: 220, easing: 'ease-out' });
-  };
-  const pass = passphraseField('Passphrase', { id: 'passphrase', oninput: nudge });
+  const input = h('input', { id: 'passphrase', type: 'password', placeholder: 'Passphrase', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const pass = { input, reveal: revealButton(input).el };
   const error = h('p', { class: 'error', id: 'unlock-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'button primary' }, 'Unlock');
   pass.input.setAttribute('aria-describedby', error.id);
@@ -225,7 +232,8 @@ function showLocked() {
         submit.textContent = 'Unlock';
       }
     },
-  }, h('div', { class: 'tile' }, lockIcon), h('div', { class: 'keys' }, pass.el, submit, error));
+  }, h('label', { class: 'sr', for: 'passphrase' }, 'Passphrase'),
+    h('div', { class: 'bar-field' }, lockIcon, pass.input, pass.reveal, submit), error);
   show(box);
   if (matchMedia('(hover: hover)').matches) pass.input.focus({ preventScroll: true });
 }
@@ -253,18 +261,15 @@ function memberCard(member, i) {
 }
 
 function showTeam(notice) {
-  const logo = safeLogo(team.logo);
-  const logoType = logo && logo.slice(11, logo.indexOf(';')).replace('jpeg', 'jpg');
   show(
     h('div', { class: 'actions top' },
       copyButton('Copy whole team', wholeTeam, 'Whole team'),
-      logo && h('a', { class: 'button with-icon', href: logo, download: `${id.split('/').pop()}-logo.${logoType}` }, 'Download logo', icon('download')),
+      hasLogo && h('a', { class: 'button with-icon', href: logoName, download: logoName }, 'Download logo', icon('download')),
       button('Edit', () => showForm()),
       button('Lock', lock)),
     notice,
-    h('section', { class: 'member about' },
-      logo && h('img', { class: 'logo', src: logo, alt: 'Team logo' }),
-      fieldGrid(fieldsOf(team).team, team.team)),
+    oldLogo() && h('img', { class: 'logo private', src: oldLogo(), alt: 'Team logo' }),
+    h('section', { class: 'member' }, fieldGrid(fieldsOf(team).team, team.team)),
     team.members.map(memberCard),
   );
 }
@@ -351,32 +356,36 @@ function fieldList(name, fields, defaults, onchange) {
   return { el: h('div', { class: 'names-edit' }, chips, undo, h('div', { class: 'adder' }, adder.el, button('Add field', add)), problem), get: () => current };
 }
 
-function logoPicker(start, onchange) {
-  let logo = safeLogo(start);
-  const preview = h('div', { class: 'logo' });
+// The logo is a public file of its own, so it is uploaded separately from the encrypted data.
+function logoPicker() {
+  const old = oldLogo();
+  const preview = h('div', { class: 'logo' }, (hasLogo || old) && h('img', { src: old ?? logoName, alt: 'Team logo' }));
+  const next = h('p', { class: 'next', role: 'status' });
   const problem = h('p', { class: 'error', role: 'alert' });
-  const input = h('input', { type: 'file', id: 'logo-file', class: 'sr', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', onchange: async () => {
-    const [picked] = input.files;
-    input.value = '';
-    if (!picked) return;
+  async function prepare(picked) {
     problem.textContent = '';
     try {
-      set(await readLogo(picked));
-      onchange();
+      const logo = await makeLogo(picked);
+      preview.replaceChildren(h('img', { src: logo.preview, alt: 'New team logo' }));
+      saveFile(logo.blob, logoName);
+      next.replaceChildren('Downloaded ', h('b', {}, logoName), '. Add it on ', link(uploadPage, 'the upload page'), ' and choose “Create a new branch” when you commit.');
     } catch {
       problem.textContent = 'That file could not be read as an image. Use PNG, JPG, WebP or SVG.';
     }
-  } });
-  const choose = button('', () => input.click());
-  const remove = button('Remove logo', () => { set(null); onchange(); choose.focus(); });
-  function set(next) {
-    logo = next;
-    preview.replaceChildren(...only([logo && h('img', { src: logo, alt: 'Team logo' })]));
-    choose.textContent = logo ? 'Change logo' : 'Choose a logo';
-    remove.hidden = !logo;
   }
-  set(logo);
-  return { el: h('div', { class: 'pick' }, preview, h('div', { class: 'actions' }, choose, remove), h('label', { class: 'sr', for: 'logo-file' }, 'Logo image'), input, problem), get: () => logo };
+  const input = h('input', { type: 'file', id: 'logo-file', hidden: true, 'aria-label': 'Logo image', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', onchange: async () => {
+    if (input.files.length) await prepare(input.files[0]);
+    input.value = '';
+  } });
+  const toBlob = (dataUrl) => {
+    const [type, data] = dataUrl.slice(5).split(';base64,');
+    return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type });
+  };
+  return h('div', { class: 'pick' }, preview,
+    h('div', { class: 'actions' }, old && button('Make this logo public', () => prepare(toBlob(old))),
+      button(hasLogo || old ? 'Change logo' : 'Choose a logo', () => input.click())),
+    hasLogo && link(`${REPO}/delete/main/${folder}/${logoName}`, 'Remove it on GitHub'),
+    input, next, problem);
 }
 
 function showForm() {
@@ -394,7 +403,6 @@ function showForm() {
     members.forEach((m) => m.part.sync(next));
     changedField();
   });
-  const logo = logoPicker(initial.logo, changedField);
 
   const renumber = () => members.forEach((m, i) => {
     m.heading.textContent = `Member ${i + 1}`;
@@ -456,7 +464,7 @@ function showForm() {
     team: teamPart.read(teamNames.get()),
     members: members.map((m) => m.read()).filter((m) => Object.keys(m).length),
     fields: { team: teamNames.get(), member: memberNames.get() },
-    ...(logo.get() ? { logo: logo.get() } : {}),
+    ...(oldLogo() ? { logo: oldLogo() } : {}),
   });
   const before = JSON.stringify(read());
   const changed = () => JSON.stringify(read()) !== before || Boolean(pass.input.value || again.input.value);
@@ -513,7 +521,7 @@ function showForm() {
     },
   },
   firstUse && h('p', { class: 'hint first plain' }, 'There is no data here yet. Fill in what you need, set a passphrase, and save. If you uploaded a file in the last few minutes, wait for it to appear and refresh instead.'),
-  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Team')), logo.el, teamPart.grid, teamNames.el),
+  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Team')), teamPart.grid, teamNames.el),
   h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Member fields')),
     h('p', { class: 'hint' }, 'Adding or removing a field here changes every member.'), memberNames.el),
   list,
@@ -522,9 +530,10 @@ function showForm() {
     refresh();
   }, { class: 'button add' }),
   passPart,
-  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Page title')),
-    h('p', { class: 'hint' }, 'The title, description and date on the cards are public, so they are kept apart from this form. ',
-      h('a', { href: metaLink, target: '_blank', rel: 'noopener noreferrer' }, 'Edit them on GitHub'), '.')),
+  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Public details')),
+    h('p', { class: 'hint' }, 'Anyone can see the logo, title, description and date, so they are kept apart from this form. Save does not change them.'),
+    logoPicker(),
+    h('p', {}, link(metaLink, 'Edit the title, description and date on GitHub'))),
   h('div', { class: 'savebar' }, note,
     !firstUse && button('Cancel', () => { if (mayDiscard()) showTeam(); }),
     save));
@@ -536,18 +545,19 @@ function showForm() {
 
 const mayDiscard = () => !edited() || confirm('Discard your unsaved changes?');
 
-function download() {
-  const url = URL.createObjectURL(new Blob([`${JSON.stringify(file, null, 1)}\n`], { type: 'application/json' }));
-  h('a', { href: url, download: fileName }).click();
+function saveFile(blob, name) {
+  const url = URL.createObjectURL(blob);
+  h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+const download = () => saveFile(new Blob([`${JSON.stringify(file, null, 1)}\n`], { type: 'application/json' }), fileName);
 
 function uploadSteps() {
   const box = h('section', { class: 'steps' },
     h('h2', {}, 'One step left: upload the file'),
     h('ol', {},
       h('li', {}, 'Find ', h('b', {}, fileName), ' in your downloads. If your browser added something like “(1)”, rename it back to exactly this.'),
-      h('li', {}, 'Open ', h('a', { href: `${REPO}/upload/main/${folder}`, target: '_blank', rel: 'noopener noreferrer' }, 'the upload page on GitHub'), '. It puts the file in ', h('b', {}, folder), '.'),
+      h('li', {}, 'Open ', link(uploadPage, 'the upload page on GitHub'), '. It puts the file in ', h('b', {}, folder), '.'),
       h('li', {}, 'Add the file, keep “Commit directly to the main branch” selected, and commit. The site updates itself in a few minutes. Until then, refreshing shows the old version, so don’t edit from it.')),
     h('div', { class: 'actions' }, button('Download again', download), button('Done', () => box.remove())));
   return box;

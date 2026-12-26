@@ -85,6 +85,19 @@ test('a protected artifact only builds with encrypted data', (t) => {
   assert.match(errorsFor(t, { ...base, 'a/source/deep/notes.txt': 'x' }), /not allowed/);
 });
 
+test('a protected artifact can have a public PNG logo named after its folder', (t) => {
+  const m = { ...meta, protected: true };
+  const png = '\x89PNG';
+  const page = '<!-- site-header --><!-- logo -->';
+  assert.match(errorsFor(t, { 'a/meta.json': m, 'a/source/index.html': page, 'a/source/a-logo.png': png }), /not a PNG/);
+  assert.match(errorsFor(t, { 'a/meta.json': m, 'a/source/index.html': page, 'a/source/b-logo.png': png }), /public logo a-logo\.png/);
+  const dir = tree(t, { 'a/meta.json': m, 'a/source/index.html': page });
+  fs.writeFileSync(path.join(dir, 'a/source/a-logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]));
+  build({ artifactsDir: dir, out: path.join(dir, '_out') });
+  assert.match(fs.readFileSync(path.join(dir, '_out/a/index.html'), 'utf8'), /src="a-logo\.png"/);
+  assert.match(fs.readFileSync(path.join(dir, '_out/index.html'), 'utf8'), /src="a\/a-logo\.png"/);
+});
+
 test('weak or altered encrypted files are rejected', () => {
   assert.deepEqual(checkEnvelope(JSON.stringify(envelope)), []);
   for (const bad of [{ iterations: 1000 }, { salt: b64(8) }, { iv: b64(16) }, { data: '' }, { data: 'plain text!' }, { name: 'x' }, { cipher: 'none' }]) {

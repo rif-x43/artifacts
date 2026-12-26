@@ -1,35 +1,31 @@
-// Reads a chosen logo into a data: URL small enough to sit inside the encrypted file.
-const KEEP = 400000; // bytes. A bigger file is redrawn smaller
-const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+// Redraws a chosen picture as a PNG for the public logo file. Redrawing drops anything hidden in the
+// original, such as where a photo was taken.
+const LIMIT = 400000; // bytes
 
-// Only these kinds of picture are ever shown, whatever the data file says.
-export const safeLogo = (value) =>
-  typeof value === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(value) ? value : null;
-
-const toDataUrl = (file) => new Promise((resolve, reject) => {
+const read = (file, as) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
   reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(file);
+  reader[as](file);
 });
 
-export async function readLogo(file) {
-  const original = await toDataUrl(file);
+export async function makeLogo(file) {
   const picture = new Image();
-  picture.src = original;
+  picture.src = await read(file, 'readAsDataURL');
   await picture.decode();
-  if (TYPES.includes(file.type) && file.size <= KEEP) return safeLogo(original) ?? Promise.reject(new Error('not an image'));
-  const longest = Math.max(picture.naturalWidth, picture.naturalHeight) || 1;
+  const width = picture.naturalWidth || 512;
+  const height = picture.naturalHeight || 512;
   const vector = file.type === 'image/svg+xml';
-  let small;
-  for (const size of [1024, 768, 512]) {
-    const scale = vector ? size / longest : Math.min(1, size / longest);
+  let blob;
+  for (const size of [1024, 768, 512, 384, 256]) {
+    const scale = vector ? size / Math.max(width, height) : Math.min(1, size / Math.max(width, height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round((picture.naturalWidth || size) * scale));
-    canvas.height = Math.max(1, Math.round((picture.naturalHeight || size) * scale));
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
     canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
-    small = canvas.toDataURL('image/png');
-    if (small.length * 0.75 <= KEEP) break;
+    blob = await new Promise((done) => { canvas.toBlob(done, 'image/png'); });
+    if (blob && blob.size <= LIMIT) break;
   }
-  return safeLogo(small) ?? Promise.reject(new Error('not an image'));
+  if (!blob) throw new Error('could not be drawn');
+  return { blob, preview: await read(blob, 'readAsDataURL') };
 }

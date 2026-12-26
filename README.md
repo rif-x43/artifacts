@@ -9,6 +9,7 @@ npm run demo    preview with sample artifacts
 npm run serve   preview the real site
 npm test        run the checks
 npm run build   write the site to _site/
+npm run check-import -- <slug>   see what an imported page loses outside Claude
 ```
 
 Each artifact is a folder in `artifacts/` with a `meta.json` and a `source/` folder. The home page is

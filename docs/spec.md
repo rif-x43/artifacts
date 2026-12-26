@@ -17,8 +17,8 @@ event forms fast. Static files only: no backend, database or accounts.
 
 ## Protection
 - AES-GCM with a PBKDF2-SHA256 key, 600,000 or more iterations, and a new salt and IV on every save.
-- A protected artifact's data file is named after its folder, such as `ctf.enc.json`. Beside page code, nothing
-  else may be in its `source/`. A renamed download, plain data or another team's file stops the build.
+- A protected artifact's data file is named after its folder, such as `ctf.enc.json`. Beside page code and
+  its logo, nothing else may be in its `source/`. A renamed download, plain data or another team's file stops the build.
 - Passphrases are at least 8 characters. Encrypted files are public and stay in git history, so changing a
   passphrase does not protect copies that were already uploaded.
 - Data is padded before encryption, so the file size does not give away the number of members.
@@ -32,13 +32,20 @@ event forms fast. Static files only: no backend, database or accounts.
   `source/index.html` with nothing changed. Its title and id come from the folder and `meta.json`, and the parent page lists it by itself.
 - Each team can add and remove its own fields. The list is saved in the encrypted data, and files without one use
   the starting fields in `shared/team.js`.
-- A team can have a logo. It is saved in the encrypted data too, so it only shows once unlocked.
+- A team can have a public logo, `<folder>-logo.png`, shown on its card and page. The page redraws a chosen picture
+  as a PNG, which drops hidden photo data, and it is uploaded separately from the encrypted file. Logos were first kept inside the encrypted data. One found there still
+  shows after unlocking, and Edit offers to make it public.
 - If the data file is missing, the page shows an empty form and asks for a passphrase twice.
 - Saving encrypts in the browser, checks that the new file opens, downloads it, and links to the GitHub upload
   page for its folder.
 
+## Imported artifacts
+- Their files are kept exactly as they were. The build adds the "Back to hub" button.
+- Pages that save files through Claude get `shared/claude-outside.js`, which saves through the browser. Every other
+  Claude feature answers "missing", so such pages are better linked than hosted.
+
 ## Design
-- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Dark mode is charcoal `#262626`, not black. Mozilla Headline throughout, which has ink traps.
+- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Mozilla Headline throughout, which has ink traps.
 - Logo: two standing blocks with a yellow one leaning on them, all with rounded corners.
   All three jiggle on hover or tap.
 - Theme: system first, then the remembered choice, set before the first paint. The cord plays a random
@@ -48,7 +55,8 @@ event forms fast. Static files only: no backend, database or accounts.
 - The cord is a simulated bead chain. A tap or a pull downwards works it. Pushing it up, a sideways drag or a
   pull that is too short does nothing.
 - The dot grid is on every page of the site itself, never on imported artifacts, and draws only while something moves.
-- Hovering floods buttons and cards with growing circles. The kind of start is random, never the same twice in a row.
+- Hovering fills buttons with growing circles, in black on light and white on dark. Cards lift and draw a yellow line
+  instead. Yellow fills mean copied, chosen or the main action. The kind of start is random, never the same twice in a row.
 - "Edit details" under the cards shows a link on each card to its `meta.json` on GitHub.
 
 ## Order of work
