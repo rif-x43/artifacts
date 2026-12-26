@@ -1,8 +1,5 @@
 // Search, category filter and card movement on the home page.
 import { reducedMotion } from '../shared/reveals.js';
-import { startDots } from './dots.js';
-
-startDots(document.querySelector('.dots'));
 
 const form = document.querySelector('.find');
 const input = document.querySelector('#search');

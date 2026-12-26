@@ -149,19 +149,22 @@ export function findArtifacts(dir) {
 const LOCK =
   '<svg class="lock" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Protected"><path fill="currentColor" d="M3 7h10v8H3z"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
 
+const REPO = 'https://github.com/rif-x43/artifacts';
+
 // Pass the parent's slug to list a nested artifact on its parent's own page.
 export function renderCard(a, within = '') {
   const e = escapeHtml;
   const href = a.source ? `${within ? a.slug.slice(within.length + 1) : a.slug}/` : a.claudeUrl;
   const search = [a.title, a.description, a.category, a.parent?.title ?? ''].join(' ').toLowerCase();
   const nested = a.parent && !within;
+  const claude = a.claudeUrl && a.source
+    ? `<a class="claude" href="${e(a.claudeUrl)}" rel="noopener">Open in Claude<span class="sr">: ${e(a.title)}</span></a>` : '';
+  const edit = `<a class="edit" href="${REPO}/edit/main/artifacts/${e(a.slug)}/meta.json" target="_blank" rel="noopener noreferrer">Edit<span class="sr"> details of ${e(a.title)}</span></a>`;
   const place = nested ? `In ${a.parent.title}` : a.category;
   return `<li class="card" data-category="${e(a.category)}" data-search="${e(search)}"${nested ? ' data-nested hidden' : ''}>
   <h2><a href="${e(href)}" data-scramble>${e(a.title)}</a>${a.protected ? LOCK : ''}</h2>
   <p>${e(a.description)}</p>
-  <div class="meta"><span>${e(place)}</span><time datetime="${e(a.date)}">${formatDate(a.date)}</time>${
-    a.claudeUrl && a.source ? `<a class="claude" href="${e(a.claudeUrl)}" rel="noopener">Open in Claude<span class="sr">: ${e(a.title)}</span></a>` : ''
-  }</div>
+  <div class="meta"><span>${e(place)}</span><time datetime="${e(a.date)}">${formatDate(a.date)}</time><span class="links">${claude}${edit}</span></div>
 </li>`;
 }
 
@@ -181,13 +184,16 @@ export function renderHome(template, artifacts) {
   });
 }
 
-// The site's own pages ask for the shared head and header with comments. Imported pages have neither.
+// The site's own pages ask for the shared head and header with comments, and take their title from meta.json.
+// Imported pages have neither.
 export const isSitePage = (html) => html.includes('<!-- site-header -->');
 
-export function fillSitePage(html, hubPath, nested = []) {
+export function fillSitePage(html, hubPath, { artifact, nested = [] } = {}) {
   const partial = (name) =>
     fs.readFileSync(path.join(ROOT, 'scripts', 'partials', `${name}.html`), 'utf8').trim().replaceAll('{{hub}}', hubPath);
+  const details = artifact ? { title: artifact.title, description: artifact.description, id: artifact.slug } : {};
   return html
+    .replace(/\{\{(title|description|id)\}\}/g, (all, key) => (key in details ? escapeHtml(details[key]) : all))
     .replace('<!-- site-head -->', () => partial('head').replaceAll('="./', '="'))
     .replace('<!-- site-header -->', () => partial('header'))
     .replace('<!-- nested-cards -->', () => nested.join('\n'));
@@ -228,7 +234,7 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
       const html = fs.readFileSync(page, 'utf8');
       const hubPath = '../'.repeat(depth);
       const nested = artifacts.filter((n) => n.parent === a).map((n) => renderCard(n, a.slug));
-      fs.writeFileSync(page, isSitePage(html) ? fillSitePage(html, hubPath, nested) : addBackButton(html, hubPath));
+      fs.writeFileSync(page, isSitePage(html) ? fillSitePage(html, hubPath, { artifact: a, nested }) : addBackButton(html, hubPath));
     }
   }
   return artifacts;

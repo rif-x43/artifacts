@@ -1,5 +1,5 @@
-// Faint dot grid behind the home page. Draws only while a dot is moving.
-import { reducedMotion } from '../shared/reveals.js';
+// Faint dot grid behind the site's own pages. Draws only while a dot is moving.
+import { reducedMotion } from './reveals.js';
 
 const GAP = 28;
 const REACH = 110;

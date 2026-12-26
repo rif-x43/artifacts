@@ -29,13 +29,16 @@ event forms fast. Static files only: no backend, database or accounts.
 
 ## Team Data
 - `shared/team.js` runs every team page. A new team is a folder with a `meta.json` and a copy of a team's
-  `source/index.html` with its title and `data-id` changed. The parent page lists it by itself.
+  `source/index.html` with nothing changed. Its title and id come from the folder and `meta.json`, and the parent page lists it by itself.
+- Each team can add and remove its own fields. The list is saved in the encrypted data, and files without one use
+  the starting fields in `shared/team.js`.
+- A team can have a logo. It is saved in the encrypted data too, so it only shows once unlocked.
 - If the data file is missing, the page shows an empty form and asks for a passphrase twice.
 - Saving encrypts in the browser, checks that the new file opens, downloads it, and links to the GitHub upload
   page for its folder.
 
 ## Design
-- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Mozilla Headline throughout, which has ink traps.
+- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Dark mode is charcoal `#262626`, not black. Mozilla Headline throughout, which has ink traps.
 - Logo: two standing blocks with a yellow one leaning on them, all with rounded corners.
   All three jiggle on hover or tap.
 - Theme: system first, then the remembered choice, set before the first paint. The cord plays a random
@@ -44,7 +47,9 @@ event forms fast. Static files only: no backend, database or accounts.
   a second twice in a row stops using that effect. Reduced motion and unsupported browsers switch at once.
 - The cord is a simulated bead chain. A tap or a pull downwards works it. Pushing it up, a sideways drag or a
   pull that is too short does nothing.
-- The dot grid is on the home page only and draws only while something moves.
+- The dot grid is on every page of the site itself, never on imported artifacts, and draws only while something moves.
+- Hovering floods buttons and cards with growing circles. The kind of start is random, never the same twice in a row.
+- "Edit details" under the cards shows a link on each card to its `meta.json` on GitHub.
 
 ## Order of work
 1. Design system, logo, home page, theme cord, build and deployment.
