@@ -38,6 +38,11 @@ event forms fast. Static files only: no backend, database or accounts.
 - Saving encrypts in the browser, checks that the new file opens, downloads it, and links to the GitHub upload
   page for its folder.
 
+## Imported artifacts
+- Their files are kept exactly as they were. The build adds the "Back to hub" button.
+- Pages that save files through Claude get `shared/claude-outside.js`, which saves through the browser. Every other
+  Claude feature answers "missing", so such pages are better linked than hosted.
+
 ## Design
 - White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Dark mode is charcoal `#262626`, not black. Mozilla Headline throughout, which has ink traps.
 - Logo: two standing blocks with a yellow one leaning on them, all with rounded corners.

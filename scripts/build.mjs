@@ -224,6 +224,17 @@ svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
   return end === -1 ? `${html}\n${button}\n` : `${html.slice(0, end)}${button}\n${html.slice(end)}`;
 }
 
+// Pages that save files through Claude get a stand-in that saves through the browser instead.
+const savesThroughClaude = (dir) =>
+  listFiles(dir).some((f) => /\.(html?|m?js)$/i.test(f) && /\bclaude\b[^]*\.\s*use\b[^]*["'`]downloads["'`]/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+
+export function addStandIn(html, hubPath) {
+  const tag = `<script src="${escapeHtml(hubPath)}shared/claude-outside.js"></script>`;
+  const start = html.match(/<head(?:\s[^>]*)?>/i) ?? html.match(/<html(?:\s[^>]*)?>/i) ?? html.match(/<!doctype[^>]*>/i);
+  const at = start ? start.index + start[0].length : 0;
+  return `${html.slice(0, at)}${tag}${html.slice(at)}`;
+}
+
 export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts'), out = path.join(root, '_site') } = {}) {
   const { artifacts, errors } = findArtifacts(artifactsDir);
   if (errors.length) throw new Error(`Build stopped:\n- ${errors.join('\n- ')}`);
@@ -239,6 +250,7 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
     if (!a.source) continue;
     const target = path.join(out, ...a.slug.split('/'));
     fs.cpSync(a.source, target, { recursive: true });
+    const standIn = savesThroughClaude(a.source);
     for (const file of listFiles(a.source)) {
       if (!/\.html?$/i.test(file)) continue;
       const depth = a.slug.split('/').length + file.split('/').length - 1;
@@ -246,7 +258,8 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
       const html = fs.readFileSync(page, 'utf8');
       const hubPath = '../'.repeat(depth);
       const nested = artifacts.filter((n) => n.parent === a).map((n) => renderCard(n, a.slug));
-      fs.writeFileSync(page, isSitePage(html) ? fillSitePage(html, hubPath, { artifact: a, nested }) : addBackButton(html, hubPath));
+      const imported = () => addBackButton(standIn ? addStandIn(html, hubPath) : html, hubPath);
+      fs.writeFileSync(page, isSitePage(html) ? fillSitePage(html, hubPath, { artifact: a, nested }) : imported());
     }
   }
   return artifacts;
