@@ -22,8 +22,13 @@ export function startDots(canvas) {
     colours = { dot: style.getPropertyValue('--dot'), yellow: style.getPropertyValue('--yellow') };
   }
 
+  let size = '';
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
+    // A phone's address bar sliding away resizes the window but not the grid, so there is nothing to redo.
+    const now = `${width} ${height} ${devicePixelRatio}`;
+    if (now === size) return;
+    size = now;
     const scale = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);

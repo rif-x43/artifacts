@@ -16,8 +16,10 @@
 
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--bg);scrollbar-gutter:stable;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:400 16px/1.55 "Mozilla Headline",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+/* Heights here never follow a phone's sliding address bar, so the page is not laid out again while it scrolls. */
+@media(hover:hover){html{scrollbar-gutter:stable}}
+html{background:var(--bg);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;min-height:100svh;color:var(--ink);font:400 16px/1.55 "Mozilla Headline",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,p{margin:0}
 h1,h2{font-weight:700}
 h1{font-size:clamp(3.5rem,11vw,8rem);letter-spacing:-.025em;line-height:1}
@@ -26,10 +28,10 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.skip{position:absolute;left:var(--gutter);top:-80px;z-index:3;padding:10px 16px;background:var(--yellow);color:var(--on-yellow);font-weight:600}
+.skip{position:absolute;left:var(--gutter);top:-80px;z-index:5;padding:10px 16px;background:var(--yellow);color:var(--on-yellow);font-weight:600}
 .skip:focus{top:12px}
 
-.dots{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.dots{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none}
 /* Text that sits straight on the grid gets a plain backing, so no dot shows through it. */
 .brand,.intro p,.none,.empty,.plain{background:var(--bg);box-shadow:0 0 0 6px var(--bg)}
 
@@ -50,6 +52,15 @@ button{cursor:pointer}
 .cord .beads{stroke-width:2.8;stroke-linecap:round;stroke-dasharray:0 1}
 .cord .pull{fill:var(--yellow);stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
 .cord:focus-visible{outline-offset:-3px}
+/* The slim header: the top 24px stay above the window, and the cord shrinks to fit in the rest. */
+.cord svg{transform-origin:50% 0;transition:transform var(--quick)}
+main :is(a,button,input,textarea,summary){scroll-margin-top:72px} /* a box reached by keyboard is not left under it */
+.pinned{position:sticky;top:-24px;z-index:4;padding-top:24px;background:var(--bg);box-shadow:0 1px var(--line)}
+.pinned .cord{top:24px;height:56px}
+.pinned .cord svg{transform:scale(.58)}
+.glide{transition:transform .2s cubic-bezier(.2,.7,.2,1),visibility .2s}
+.away{transform:translateY(-100%);visibility:hidden}
+@media(prefers-reduced-motion:reduce){.glide,.cord svg{transition:none}}
 
 /* The way back, on every page but the home page. */
 .back{display:flex;align-items:center;gap:8px;width:fit-content;min-height:44px;margin:8px 0 0 var(--edge);font-weight:600;text-decoration:none}

@@ -9,7 +9,7 @@ const port = Number(process.env.PORT) || 4173;
 const out = path.resolve(demo ? '_demo' : '_site');
 build(demo ? { artifactsDir: path.resolve('tests/fixtures/artifacts'), out } : { out });
 
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', txt: 'text/plain' };
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', json: 'application/json', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', txt: 'text/plain' };
 
 http.createServer((req, res) => {
   // Same /artifacts/ prefix as GitHub Pages, so a wrong absolute path fails here too.
