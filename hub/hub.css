@@ -26,7 +26,7 @@ main{padding:clamp(48px,8vw,104px) var(--gutter) 112px;max-width:1520px;margin:a
 .cards:focus{outline:0}
 .card{position:relative;display:flex;flex-direction:column;gap:8px;min-height:188px;padding:24px;background:var(--bg);border:1px solid var(--line);transition:transform var(--quick)}
 .card::after{content:"";position:absolute;inset:auto -1px -1px;height:4px;background:var(--yellow);transform:scaleX(0);transform-origin:left;transition:transform .22s cubic-bezier(.2,.7,.2,1)}
-.card h2{display:flex;justify-content:space-between;gap:12px;font-size:1.375rem;font-weight:700;font-stretch:114%;letter-spacing:-.01em;line-height:1.2}
+.card h2{display:flex;justify-content:space-between;gap:12px;font-size:1.25rem;letter-spacing:-.005em;line-height:1.25}
 .card h2 a{text-decoration:none;min-width:0;overflow-wrap:anywhere}
 .card h2 a::before{content:"";position:absolute;inset:0}
 .card h2 a:focus-visible{outline:0}

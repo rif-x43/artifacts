@@ -14,5 +14,5 @@ npm run build   write the site to _site/
 Each artifact is a folder in `artifacts/` with a `meta.json` and a `source/` folder. The home page is
 generated from those files. Every push to `main` tests, builds and deploys the site.
 
-The design and the decisions behind it are in [docs/spec.md](docs/spec.md). The typeface is
-[Archivo](shared/fonts/OFL.txt), under the SIL Open Font License.
+The design and the decisions behind it are in [docs/spec.md](docs/spec.md). The typefaces are
+[Special Gothic and Special Gothic Expanded One](shared/fonts/OFL.txt), under the SIL Open Font License.
