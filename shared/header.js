@@ -23,6 +23,7 @@ let wanted = root.dataset.theme;
 function apply(theme) {
   wanted = theme;
   root.dataset.theme = theme;
+  document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#0a0a0a' : '#ffffff';
   label();
   document.dispatchEvent(new Event('themechange'));
 }
@@ -44,6 +45,28 @@ addEventListener('storage', (e) => {
 
 hangCord(cord, toggle);
 startDots(document.querySelector('.dots'));
+
+// The header scrolls away with the page, and a slim one slides back in on the way up.
+const header = document.querySelector('.site-header');
+const PINS = 80; // the full header's height, so it is out of sight before the slim one takes over
+const LANDS = 12; // here the logo is at the same height in both, so the change does not show
+let turned = Math.max(0, scrollY); // where the scroll last changed direction or moved on
+
+function follow() {
+  const y = Math.max(0, Math.min(scrollY, root.scrollHeight - innerHeight));
+  const { classList } = header;
+  if (y <= LANDS) classList.remove('pinned', 'away', 'glide');
+  else if (!classList.contains('pinned')) {
+    if (y > PINS) classList.add('pinned', 'away');
+  } else if (Math.abs(y - turned) > 6) {
+    const away = y > turned && !header.matches(':has(:focus-visible)');
+    if (away !== classList.contains('away')) classList.add('glide');
+    classList.toggle('away', away);
+  }
+  if (Math.abs(y - turned) > 6 || y <= LANDS) turned = y;
+}
+addEventListener('scroll', follow, { passive: true });
+follow();
 
 const brand = document.querySelector('.brand');
 // Each jiggle leans a different way and by a different amount.
