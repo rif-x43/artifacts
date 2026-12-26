@@ -1,33 +1,12 @@
 // A team page: unlock, copy, edit and save. Decrypted data lives only in this module's variables
 // and the page itself, and lock() clears both.
+import { fieldsOf, MEMBER_FIELDS, TEAM_FIELDS, upgrade } from './fields.js';
 import { blobSha, LIVE, newest, ours, SaveProblem, upload } from './github.js';
 import { makeLogo } from './logo.js';
 import { reducedMotion } from './reveals.js';
 import { MIN_PASSPHRASE, open, seal, suggestPassphrase, toSecret, WrongPassphrase } from './vault.js';
 
 const REPO = 'https://github.com/rif-x43/artifacts';
-// The fields a new team starts with. Each team can add and remove its own, saved with its data.
-const TEAM_FIELDS = [
-  ['name', 'Team name'],
-  ['institution', 'Institution'],
-  ['leader', 'Team leader'],
-  ['email', 'Contact email', 'email'],
-];
-const MEMBER_FIELDS = [
-  ['name', 'Full name'],
-  ['email', 'Email', 'email'],
-  ['phone', 'Phone', 'tel'],
-  ['studentId', 'Student ID'],
-  ['department', 'Department'],
-  ['semester', 'Year/semester'],
-  ['shirt', 'T-shirt size'],
-  ['github', 'GitHub', 'url'],
-  ['linkedin', 'LinkedIn', 'url'],
-  ['codeforces', 'Codeforces'],
-  ['discord', 'Discord'],
-];
-
-const fieldsOf = (data) => ({ team: data?.fields?.team ?? TEAM_FIELDS, member: data?.fields?.member ?? MEMBER_FIELDS });
 
 const main = document.querySelector('#team');
 const title = main.querySelector('h1');
@@ -194,7 +173,7 @@ function showLocked() {
         const data = await open(file, candidate, id);
         if (!box.isConnected) return;
         secret = candidate;
-        team = data;
+        team = upgrade(data);
         pass.input.value = '';
         keyLoading = loadKey(candidate);
         showTeam();

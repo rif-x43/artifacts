@@ -32,7 +32,8 @@ event forms fast. Static files only: no backend, database or accounts.
 - `shared/team.js` runs every team page. A new team is a folder with a `meta.json` and a copy of a team's
   `source/index.html` with nothing changed. Its title and id come from the folder and `meta.json`, and the parent page lists it by itself.
 - Each team can add and remove its own fields. The list is saved in the encrypted data, and files without one use
-  the starting fields in `shared/team.js`.
+  the starting fields in `shared/fields.js`. Year and semester were first one field. Older data is split when it is
+  opened, and saved that way with the next save. Text without a clear split stays whole under Semester.
 - A team can have a public logo, `<folder>-logo.png`, shown on its card and page. The page redraws a chosen picture
   as a PNG, which drops hidden photo data, and Save sends it along with the encrypted file. Logos were first kept inside the encrypted data. One found there still
   shows after unlocking, and Edit offers to make it public.
