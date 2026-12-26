@@ -44,7 +44,9 @@ addEventListener('storage', (e) => {
 hangCord(cord, toggle);
 
 const brand = document.querySelector('.brand');
-brand.addEventListener('pointerdown', () => brand.classList.add('hop'));
-brand.addEventListener('animationend', () => brand.classList.remove('hop'));
+brand.addEventListener('pointerdown', () => brand.classList.add('shake'));
+brand.addEventListener('animationend', (e) => {
+  if (e.target.matches('.y')) brand.classList.remove('shake'); // the yellow block finishes last
+});
 
 label();

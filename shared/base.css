@@ -32,7 +32,9 @@ button{cursor:pointer}
 .site-header{position:relative;height:80px;display:flex;align-items:center;padding:0 var(--gutter)}
 .brand{display:flex;align-items:center;gap:10px;min-height:44px;font-family:var(--display);text-decoration:none}
 .mark{width:28px;height:28px;overflow:visible}
-.mark .y{fill:var(--yellow);transform-origin:12px 15px;transform-box:view-box}
+.mark>*{fill:currentColor;transform-box:view-box;transform-origin:2.5px 15px}
+.mark>:nth-child(2){transform-origin:6.5px 15px;animation-delay:.03s!important}
+.mark>.y{fill:var(--yellow);transform-origin:12px 15px;animation-delay:.06s!important}
 .cord{position:absolute;top:0;right:calc(var(--gutter) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;view-transition-name:cord}
 .cord svg{display:block;width:44px;height:92px;overflow:visible;pointer-events:none}
 .cord:active{cursor:grabbing}
@@ -57,7 +59,8 @@ html[data-reveal=decrypt]::view-transition-new(root),::view-transition-group(nex
 .scramble-layer span{position:absolute;text-align:center;white-space:pre}
 
 @media(prefers-reduced-motion:no-preference){
-  @media(hover:hover){.brand:hover .y{animation:hop .25s ease-out}}
-  .brand.hop .y{animation:hop .25s ease-out}
+  @media(hover:hover){.brand:hover .mark>*{animation:shake .19s ease-in-out}}
+  .brand.shake .mark>*{animation:shake .19s ease-in-out}
 }
-@keyframes hop{40%{transform:translateY(-3px) rotate(8deg)}75%{transform:translateY(0) rotate(-2deg)}}
+/* All three blocks rock on their bases, one just after another. */
+@keyframes shake{20%{transform:rotate(-6deg)}50%{transform:rotate(5deg)}80%{transform:rotate(-3deg)}}
