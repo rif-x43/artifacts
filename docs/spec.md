@@ -25,9 +25,9 @@ event forms fast. Static files only: no backend, database or accounts.
 - Team names are public. Everything about members is encrypted.
 
 ## Design
-- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Special Gothic Expanded One, which has ink traps,
-  for titles, and Special Gothic for text.
+- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Mozilla Headline throughout, which has ink traps.
 - Logo: two standing blocks with a yellow one leaning on them, all with rounded corners.
+  All three shake on hover or tap.
 - Theme: system first, then the remembered choice, set before the first paint. The cord plays a random
   circle, ink or decrypt reveal, never the same twice in a row, and each one varies every time. The old theme
   stays until the reveal passes over it. A phone that drops below 30 frames a second

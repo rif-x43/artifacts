@@ -146,7 +146,7 @@ let glyphWidths = null;
 function standIns(letter, cache) {
   if (cache.has(letter)) return cache.get(letter);
   const ctx = document.createElement('canvas').getContext('2d');
-  ctx.font = '100px "Special Gothic Expanded One", system-ui, sans-serif';
+  ctx.font = '700 100px "Mozilla Headline", system-ui, sans-serif';
   const width = (glyph) => ctx.measureText(glyph).width;
   glyphWidths ??= GLYPHS.map((glyph) => [glyph, width(glyph)]);
   const real = width(letter);
@@ -241,7 +241,7 @@ function scramble(duration, turnsAt) {
       const span = document.createElement('span');
       Object.assign(span.style, {
         left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`,
-        lineHeight: `${box.height}px`, fontSize: style.fontSize, fontFamily: style.fontFamily,
+        lineHeight: `${box.height}px`, fontSize: style.fontSize, fontWeight: style.fontWeight,
       });
       letters.push({ span, real: value[i], glyphs: standIns(value[i], cache), settle: Math.min(duration - 40, turnsAt(box.left, box.top) + between(110, 260)) });
       layer.append(span);
