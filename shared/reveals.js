@@ -15,7 +15,7 @@ const slow = memory(() => localStorage, 'artifacts-slow-reveals');
 function pick() {
   const tooSlow = slow.get().split(' ');
   const choices = Object.keys(effects).filter((name) => name !== last.get() && !tooSlow.includes(name));
-  return choices[Math.floor(Math.random() * choices.length)] ?? 'circle';
+  return oneOf(choices) ?? 'circle';
 }
 
 export function reveal(change, x, y) {
@@ -24,6 +24,7 @@ export function reveal(change, x, y) {
   const name = pick();
   last.set(name);
   root.dataset.reveal = name;
+  delete root.dataset.turned;
   const transition = effects[name](change, x, y);
   current = transition;
   transition.ready.then(() => watchSpeed(name, transition), () => {});
@@ -31,6 +32,7 @@ export function reveal(change, x, y) {
     if (current !== transition) return;
     current = null;
     delete root.dataset.reveal;
+    delete root.dataset.turned;
   });
 }
 
@@ -53,30 +55,54 @@ const farthestCorner = (x, y) => Math.hypot(Math.max(x, innerWidth - x), Math.ma
 
 function animateLayer(transition, layer, frames, options) {
   transition.ready.then(
-    () => root.animate(frames, { fill: 'both', ...options, pseudoElement: `::view-transition-${layer}(root)` }),
+    () => root.animate(frames, { fill: 'both', ...options, pseudoElement: `::view-transition-${layer}` }),
     () => {}, // skipped by a second pull: the theme has still changed
   );
 }
 
+const between = (low, high) => low + Math.random() * (high - low);
+const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
+
+// A yellow ring runs ahead of the new theme. The ring's width and pace differ each time.
+// The new page is captured under its own name, "next", so it can sit on a yellow disc above the old page.
 function circle(change, x, y) {
-  const transition = document.startViewTransition(change);
-  const end = farthestCorner(x, y);
-  animateLayer(transition, 'new', { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
-    { duration: 550, easing: 'cubic-bezier(.45,0,.25,1)' });
+  const transition = document.startViewTransition(() => {
+    if (current === transition) root.dataset.turned = '';
+    change();
+  });
+  const ring = between(14, 46);
+  const end = farthestCorner(x, y) + ring;
+  const disc = (r) => `circle(${r}px at ${x}px ${y}px)`;
+  const timing = {
+    duration: between(620, 700),
+    easing: oneOf(['cubic-bezier(.35,.1,.6,.9)', 'cubic-bezier(.5,.1,.5,.9)', 'cubic-bezier(.25,.2,.45,.95)']),
+  };
+  animateLayer(transition, 'group(next)', { clipPath: [disc(0), disc(end)] }, timing);
+  animateLayer(transition, 'new(next)', [
+    { clipPath: disc(0), offset: 0 },
+    { clipPath: disc(0), offset: ring / end },
+    { clipPath: disc(end - ring), offset: 1 },
+  ], timing);
   return transition;
 }
 
 const INK_SOLID = 0.31; // share of the ink picture's width that is solid in every direction
 let nextInk = null;
 
-// Draws a blot with a different soft, uneven edge each time.
+// Draws a blot with a different soft, uneven edge and a few loose drops each time.
 function drawInk() {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   const image = ctx.createImageData(size, size);
-  const waves = [3, 5, 8, 13, 21].map((n, i) => [n, 0.03 / (1 + i * 0.45), Math.random() * 6.283]);
+  const waves = [[2, 4], [5, 7], [8, 12], [13, 19], [20, 30]].map(([low, high], i) => [
+    Math.round(between(low, high)), 0.03 / (1 + i * 0.45), between(0, 6.283)]);
+  const drops = Array.from({ length: Math.round(between(4, 9)) }, () => {
+    const angle = between(0, 6.283);
+    const far = between(0.43, 0.47);
+    return [far * Math.cos(angle), far * Math.sin(angle), between(0.006, 0.022)];
+  });
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       const dx = (px + 0.5) / size - 0.5;
@@ -84,7 +110,9 @@ function drawInk() {
       const angle = Math.atan2(dy, dx);
       let edge = 0.41;
       for (const [n, height, phase] of waves) edge += height * Math.sin(n * angle + phase);
-      const alpha = (edge - Math.hypot(dx, dy)) / 0.018 + 0.5;
+      let inside = edge - Math.hypot(dx, dy);
+      for (const [x, y, radius] of drops) inside = Math.max(inside, radius - Math.hypot(dx - x, dy - y));
+      const alpha = inside / 0.018 + 0.5;
       image.data[(py * size + px) * 4 + 3] = 255 * Math.min(1, Math.max(0, alpha));
     }
   }
@@ -103,10 +131,10 @@ function ink(change, x, y) {
   nextInk = null;
   const transition = document.startViewTransition(change);
   const size = farthestCorner(x, y) / INK_SOLID;
-  animateLayer(transition, 'new', {
+  animateLayer(transition, 'new(root)', {
     maskSize: ['0px 0px', `${size}px ${size}px`],
     maskPosition: [`${x}px ${y}px`, `${x - size / 2}px ${y - size / 2}px`],
-  }, { duration: 680, easing: 'cubic-bezier(.4,0,.5,1)' });
+  }, { duration: between(620, 700), easing: oneOf(['cubic-bezier(.4,0,.5,1)', 'cubic-bezier(.3,.1,.6,1)', 'cubic-bezier(.55,.05,.6,.95)']) });
   transition.finished.finally(prepareInk);
   return transition;
 }
@@ -118,7 +146,7 @@ let glyphWidths = null;
 function standIns(letter, cache) {
   if (cache.has(letter)) return cache.get(letter);
   const ctx = document.createElement('canvas').getContext('2d');
-  ctx.font = '800 100px Archivo, system-ui, sans-serif';
+  ctx.font = '100px "Special Gothic Expanded One", system-ui, sans-serif';
   const width = (glyph) => ctx.measureText(glyph).width;
   glyphWidths ??= GLYPHS.map((glyph) => [glyph, width(glyph)]);
   const real = width(letter);
@@ -130,21 +158,66 @@ function standIns(letter, cache) {
 
 let endScramble = () => {};
 
-function decrypt(change) {
+const DECRYPT = { cells: 600, end: 700, stages: 14 };
+
+// Ways the blocks can spread. Each gives a block's turn from its place, both from 0 to 1.
+const orders = [
+  (x, y, from) => Math.hypot(x - from.x, y - from.y), // out from the cord
+  (x, y) => y, // down the page
+  (x) => x, // left to right
+  (x, y) => Math.hypot(x - 0.5, y - 0.5), // out from the middle
+  () => 0, // anywhere
+];
+
+// Splits the screen into square blocks and gives each a moment to turn to the new theme.
+function planBlocks(x, y) {
+  const size = Math.round(between(44, 80));
+  const columns = Math.ceil(innerWidth / size);
+  const rows = Math.ceil((innerHeight + 120) / size); // phones include the area behind the address bar
+  const order = oneOf(orders);
+  const from = { x: x / innerWidth, y: y / innerHeight };
+  const blocks = [];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      // The cord changes colour at once, so the blocks behind it always turn first.
+      const behindCord = Math.abs((column + 0.5) * size - x) < size && row * size < y + 16;
+      blocks.push({ row, column, turn: behindCord ? -1 : order(column / columns, row / rows, from) + between(0, 0.45) });
+    }
+  }
+  [...blocks].sort((a, b) => a.turn - b.turn).forEach((block, i) => {
+    block.stage = 1 + Math.floor((i / blocks.length) * DECRYPT.stages);
+  });
+  const shape = (stage) => {
+    let path = '';
+    for (const b of blocks) if (b.stage <= stage) path += `M${b.column * size} ${b.row * size}h${size}v${size}h${-size}z`;
+    return `path("${path || 'M0 0z'}")`;
+  };
+  return {
+    frames: Array.from({ length: DECRYPT.stages + 1 }, (_, stage) => ({ clipPath: shape(stage), easing: 'step-end' })),
+    turnsAt(px, py) {
+      const block = blocks[Math.floor(py / size) * columns + Math.floor(px / size)];
+      return ((block?.stage ?? 0) / DECRYPT.stages) * DECRYPT.cells;
+    },
+  };
+}
+
+// The new theme arrives block by block, with its titles still scrambled. Letters settle as the last blocks turn.
+function decrypt(change, x, y) {
+  const plan = planBlocks(x, y);
   const transition = document.startViewTransition(() => {
     change();
-    scramble(600);
+    scramble(DECRYPT.end, plan.turnsAt);
   });
-  animateLayer(transition, 'old', { opacity: [1, 0] }, { duration: 120, easing: 'ease-out' });
+  animateLayer(transition, 'new(root)', plan.frames, { duration: DECRYPT.cells });
   // Keeps the transition open until the last letter has settled.
-  animateLayer(transition, 'new', { opacity: [1, 1] }, { duration: 600 });
+  animateLayer(transition, 'new(root)', { opacity: [1, 1] }, { duration: DECRYPT.end });
   transition.finished.finally(() => endScramble());
   return transition;
 }
 
 // Real titles stay in place, transparent and readable by screen readers. The scrambled letters are
 // a separate hidden layer, each fixed over the letter it stands for, so nothing on the page moves.
-function scramble(duration) {
+function scramble(duration, turnsAt) {
   endScramble();
   const layer = document.createElement('div');
   layer.className = 'scramble-layer';
@@ -168,9 +241,9 @@ function scramble(duration) {
       const span = document.createElement('span');
       Object.assign(span.style, {
         left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`,
-        lineHeight: `${box.height}px`, fontSize: style.fontSize, fontWeight: style.fontWeight, fontStretch: style.fontStretch,
+        lineHeight: `${box.height}px`, fontSize: style.fontSize, fontFamily: style.fontFamily,
       });
-      letters.push({ span, real: value[i], glyphs: standIns(value[i], cache), settle: 120 + (duration - 200) * (i / value.length) });
+      letters.push({ span, real: value[i], glyphs: standIns(value[i], cache), settle: Math.min(duration - 40, turnsAt(box.left, box.top) + between(110, 260)) });
       layer.append(span);
     }
   }
@@ -179,7 +252,7 @@ function scramble(duration) {
   let drawn = -Infinity;
   const draw = (now) => {
     const time = now - begin;
-    if (now - drawn > 45) {
+    if (now - drawn > 55) {
       drawn = now;
       for (const letter of letters) {
         if (letter.done) continue;
