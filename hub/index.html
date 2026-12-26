@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="hub/hub.css">
 </head>
 <body{{state}}>
-<canvas class="dots" aria-hidden="true"></canvas>
 <a class="skip" href="#list">Skip to the list</a>
 <!-- site-header -->
 <main>
@@ -29,6 +28,7 @@
 {{cards}}
 </ul>
 <p class="none" hidden><span></span> <button type="button">Clear search</button></p>
+<label class="editing"><input type="checkbox" id="editing" autocomplete="off">Edit details</label>
 <p class="empty">Nothing here yet. Artifacts appear here once they are added.</p>
 </main>
 <script type="module" src="shared/header.js"></script>

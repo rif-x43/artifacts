@@ -1,9 +1,12 @@
 // A team page: unlock, copy, edit and save. Decrypted data lives only in this module's variables
 // and the page itself, and lock() clears both.
+import { aimFlood } from './hover.js';
+import { readLogo, safeLogo } from './logo.js';
 import { reducedMotion } from './reveals.js';
 import { MIN_PASSPHRASE, open, seal, suggestPassphrase, toSecret, WrongPassphrase } from './vault.js';
 
 const REPO = 'https://github.com/rif-x43/artifacts';
+// The fields a new team starts with. Each team can add and remove its own, saved with its data.
 const TEAM_FIELDS = [
   ['name', 'Team name'],
   ['institution', 'Institution'],
@@ -24,11 +27,14 @@ const MEMBER_FIELDS = [
   ['discord', 'Discord'],
 ];
 
+const fieldsOf = (data) => ({ team: data?.fields?.team ?? TEAM_FIELDS, member: data?.fields?.member ?? MEMBER_FIELDS });
+
 const main = document.querySelector('#team');
 const title = main.querySelector('h1');
 const id = main.dataset.id;
 const fileName = `${id.split('/').pop()}.enc.json`;
 const folder = `artifacts/${id}/source`;
+const metaLink = `${REPO}/edit/main/artifacts/${id}/meta.json`;
 
 let file = null; // the encrypted file, as downloaded
 let secret = null; // a key object made from the passphrase, not the passphrase itself
@@ -62,6 +68,19 @@ function icon(name) {
   svg.append(path);
   return svg;
 }
+function padlock() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 48 60');
+  svg.setAttribute('class', 'padlock');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [name, d] of [['shackle', 'M12 32V17a12 12 0 0 1 24 0v15'], ['body', 'M7 27h34a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V30a3 3 0 0 1 3-3z'], ['hole', 'M24 36a4 4 0 0 1 2 7.5V49h-4v-5.500a4 4 0 0 1 2-7.500z']]) {
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('class', name);
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
 const button = (text, onclick, props = {}) => h('button', { type: 'button', class: 'button', onclick, ...props }, text);
 
 const status = h('p', { class: 'sr', role: 'status' });
@@ -92,8 +111,9 @@ function toText(fields, values) {
   return fields.filter(([key]) => values[key]).map(([key, label]) => `${label}: ${values[key]}`).join('\n');
 }
 function wholeTeam() {
-  const members = team.members.map((m, i) => `Member ${i + 1}\n${toText(MEMBER_FIELDS, m)}`);
-  return [toText(TEAM_FIELDS, team.team), ...members].filter(Boolean).join('\n\n');
+  const fields = fieldsOf(team);
+  const members = team.members.map((m, i) => `Member ${i + 1}\n${toText(fields.member, m)}`);
+  return [toText(fields.team, team.team), ...members].filter(Boolean).join('\n\n');
 }
 
 async function writeClipboard(text) {
@@ -111,13 +131,19 @@ async function writeClipboard(text) {
   }
 }
 
-async function copy(el, text, what) {
+async function copy(el, text, what, event) {
   const focused = document.activeElement;
   const done = await writeClipboard(text);
   focused?.focus?.({ preventScroll: true });
   const note = el.querySelector('.note');
   clearTimeout(el.timer);
   note.textContent = done ? 'Copied' : 'Not copied';
+  if (done) {
+    // The flood starts where the field was tapped, or in the middle for the keyboard.
+    const box = el.getBoundingClientRect();
+    const tapped = event?.detail > 0;
+    aimFlood(el, tapped ? event.clientX : box.left + box.width / 2, tapped ? event.clientY : box.top + box.height / 2, 'pointer');
+  }
   el.classList.toggle('copied', done);
   say(done ? `${what} copied` : `${what} could not be copied`);
   el.timer = setTimeout(() => {
@@ -126,15 +152,15 @@ async function copy(el, text, what) {
   }, 1400);
 }
 
-const copyIcons = () => h('span', { class: 'mark-copy' }, h('span', { class: 'note', 'aria-hidden': 'true' }), icon('copy'), icon('tick'));
+const copyIcons = () => h('span', { class: 'mark-copy' }, h('span', { class: 'note', 'aria-hidden': 'true' }), h('span', { class: 'spot' }, icon('copy'), icon('tick')));
 
 function field(label, value) {
-  const el = h('button', { type: 'button', class: 'field', 'aria-label': `Copy ${label}: ${value}`, onclick: () => copy(el, value, label) },
+  const el = h('button', { type: 'button', class: 'field', 'aria-label': `Copy ${label}: ${value}`, onclick: (e) => copy(el, value, label, e) },
     h('span', { class: 'label' }, label), h('span', { class: 'value' }, value), copyIcons());
   return el;
 }
 function copyButton(text, getText, what) {
-  const el = h('button', { type: 'button', class: 'button with-icon', onclick: () => copy(el, getText(), what) }, h('span', {}, text), copyIcons());
+  const el = h('button', { type: 'button', class: 'button with-icon', onclick: (e) => copy(el, getText(), what, e) }, h('span', {}, text), copyIcons());
   return el;
 }
 const fieldGrid = (fields, values) =>
@@ -154,7 +180,14 @@ function passphraseField(label, props = {}) {
 }
 
 function showLocked() {
-  const pass = passphraseField('Passphrase', { id: 'passphrase' });
+  const lockIcon = padlock();
+  // Every key pressed nudges the padlock a random way.
+  const nudge = () => {
+    if (reducedMotion.matches) return;
+    const turn = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6);
+    lockIcon.animate({ rotate: ['0deg', `${turn}deg`, `${-turn / 3}deg`, '0deg'] }, { duration: 220, easing: 'ease-out' });
+  };
+  const pass = passphraseField('Passphrase', { id: 'passphrase', oninput: nudge });
   const error = h('p', { class: 'error', id: 'unlock-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'button primary' }, 'Unlock');
   pass.input.setAttribute('aria-describedby', error.id);
@@ -174,6 +207,9 @@ function showLocked() {
         secret = candidate;
         team = data;
         pass.input.value = '';
+        lockIcon.classList.add('open');
+        if (!reducedMotion.matches) await new Promise((done) => { setTimeout(done, 240); });
+        if (!box.isConnected || !team) return;
         showTeam();
         slideOpen();
         title.focus({ preventScroll: true });
@@ -189,7 +225,7 @@ function showLocked() {
         submit.textContent = 'Unlock';
       }
     },
-  }, pass.el, submit, error);
+  }, h('div', { class: 'tile' }, lockIcon), h('div', { class: 'keys' }, pass.el, submit, error));
   show(box);
   if (matchMedia('(hover: hover)').matches) pass.input.focus({ preventScroll: true });
 }
@@ -209,21 +245,26 @@ function memberCard(member, i) {
   const name = member.name || `Member ${i + 1}`;
   return h('section', { class: 'member' },
     h('div', { class: 'bar' },
-      h('h2', { 'data-scramble': true }, name),
+      h('h2', { class: 'plain', 'data-scramble': true }, name),
       h('div', { class: 'actions' },
         member.idCard && h('a', { class: 'button with-icon', href: driveLink(member.idCard), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Download ID card of ${name}` }, 'Download ID card', icon('download')),
-        copyButton('Copy member', () => toText(MEMBER_FIELDS, member), name))),
-    fieldGrid(MEMBER_FIELDS, member));
+        copyButton('Copy member', () => toText(fieldsOf(team).member, member), name))),
+    fieldGrid(fieldsOf(team).member, member));
 }
 
 function showTeam(notice) {
+  const logo = safeLogo(team.logo);
+  const logoType = logo && logo.slice(11, logo.indexOf(';')).replace('jpeg', 'jpg');
   show(
     h('div', { class: 'actions top' },
       copyButton('Copy whole team', wholeTeam, 'Whole team'),
+      logo && h('a', { class: 'button with-icon', href: logo, download: `${id.split('/').pop()}-logo.${logoType}` }, 'Download logo', icon('download')),
       button('Edit', () => showForm()),
       button('Lock', lock)),
     notice,
-    h('section', { class: 'member' }, fieldGrid(TEAM_FIELDS, team.team)),
+    h('section', { class: 'member about' },
+      logo && h('img', { class: 'logo', src: logo, alt: 'Team logo' }),
+      fieldGrid(fieldsOf(team).team, team.team)),
     team.members.map(memberCard),
   );
 }
@@ -245,38 +286,132 @@ function entry(label, value = '', kind) {
   input.value = value;
   return { el: h('div', { class: 'entry' }, h('label', { for: inputId }, label), input), input };
 }
-function entries(fields, values) {
-  const made = fields.map(([key, label, kind]) => [key, entry(label, values[key], kind)]);
-  return {
-    els: made.map(([, e]) => e.el),
-    first: made[0][1].input,
-    read: () => Object.fromEntries(made.map(([key, e]) => [key, e.input.value.trim()]).filter(([, value]) => value)),
+// The inputs for one team or member. sync() lays them out again after a field is added or removed,
+// and keeps what was typed in a removed field in case the removal is undone.
+function inputsFor(values, ...extra) {
+  const made = new Map();
+  const grid = h('div', { class: 'entries' });
+  const get = ([key, label, kind]) => {
+    if (!made.has(key)) made.set(key, entry(label, values[key], kind));
+    return made.get(key);
   };
+  return {
+    grid,
+    first: () => grid.querySelector('input'),
+    sync: (fields) => grid.replaceChildren(...fields.map((f) => get(f).el), ...extra),
+    read: (fields) => Object.fromEntries(fields.map((f) => [f[0], get(f).input.value.trim()]).filter(([, value]) => value)),
+  };
+}
+
+// A list of field names that can be removed or added to. onchange gets the new list.
+function fieldList(name, fields, defaults, onchange) {
+  let current = [...fields];
+  const chips = h('div', { class: 'names' });
+  const problem = h('p', { class: 'error', role: 'alert' });
+  const undo = h('p', { class: 'undo' });
+  const adder = entry(`New ${name} field`);
+  adder.input.maxLength = 40;
+  adder.input.placeholder = name === 'team' ? 'e.g. Coach' : 'e.g. Blood group';
+
+  function set(next) {
+    current = next;
+    chips.replaceChildren(...current.map((field) => h('span', { class: 'name' }, field[1],
+      h('button', { type: 'button', 'aria-label': `Remove the ${field[1]} field`, onclick: () => remove(field) }, '×'))));
+    onchange(current);
+  }
+  function remove(field) {
+    const at = current.indexOf(field);
+    set(current.filter((f) => f !== field));
+    undo.replaceChildren(`${field[1]} removed${name === 'member' ? ' from every member' : ''}. `, button('Undo', () => {
+      undo.replaceChildren();
+      if (!current.some((f) => f[0] === field[0])) set(current.toSpliced(at, 0, field));
+      adder.input.focus();
+    }, { class: 'link' }));
+    undo.querySelector('button').focus();
+  }
+  function add() {
+    const label = adder.input.value.trim().replace(/\s+/g, ' ');
+    const same = (f) => f[1].toLowerCase() === label.toLowerCase();
+    problem.textContent = !label ? 'Type a name for the field.' : current.some(same) ? 'There is already a field with that name.' : '';
+    if (!problem.textContent) {
+      set([...current, defaults.find(same) ?? [`x${crypto.randomUUID().slice(0, 8)}`, label]]);
+      undo.replaceChildren();
+      adder.input.value = '';
+      say(`${label} added`);
+    }
+    adder.input.focus();
+  }
+  adder.input.addEventListener('input', () => { problem.textContent = ''; });
+  adder.input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); // adds the field instead of saving the form
+    add();
+  });
+  set(current);
+  return { el: h('div', { class: 'names-edit' }, chips, undo, h('div', { class: 'adder' }, adder.el, button('Add field', add)), problem), get: () => current };
+}
+
+function logoPicker(start, onchange) {
+  let logo = safeLogo(start);
+  const preview = h('div', { class: 'logo' });
+  const problem = h('p', { class: 'error', role: 'alert' });
+  const input = h('input', { type: 'file', id: 'logo-file', class: 'sr', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', onchange: async () => {
+    const [picked] = input.files;
+    input.value = '';
+    if (!picked) return;
+    problem.textContent = '';
+    try {
+      set(await readLogo(picked));
+      onchange();
+    } catch {
+      problem.textContent = 'That file could not be read as an image. Use PNG, JPG, WebP or SVG.';
+    }
+  } });
+  const choose = button('', () => input.click());
+  const remove = button('Remove logo', () => { set(null); onchange(); choose.focus(); });
+  function set(next) {
+    logo = next;
+    preview.replaceChildren(...only([logo && h('img', { src: logo, alt: 'Team logo' })]));
+    choose.textContent = logo ? 'Change logo' : 'Choose a logo';
+    remove.hidden = !logo;
+  }
+  set(logo);
+  return { el: h('div', { class: 'pick' }, preview, h('div', { class: 'actions' }, choose, remove), h('label', { class: 'sr', for: 'logo-file' }, 'Logo image'), input, problem), get: () => logo };
 }
 
 function showForm() {
   const firstUse = !team;
   const initial = team ?? { team: {}, members: [{}] };
-  const teamPart = entries(TEAM_FIELDS, initial.team);
+  const fields = fieldsOf(team);
+  const teamPart = inputsFor(initial.team);
   const list = h('div', { class: 'members' });
   let members = [];
+  let ready = false; // the form is still being put together until this is true
+  const changedField = () => { if (ready) refresh(); };
+
+  const teamNames = fieldList('team', fields.team, TEAM_FIELDS, (next) => { teamPart.sync(next); changedField(); });
+  const memberNames = fieldList('member', fields.member, MEMBER_FIELDS, (next) => {
+    members.forEach((m) => m.part.sync(next));
+    changedField();
+  });
+  const logo = logoPicker(initial.logo, changedField);
 
   const renumber = () => members.forEach((m, i) => {
     m.heading.textContent = `Member ${i + 1}`;
     m.remove.setAttribute('aria-label', `Remove member ${i + 1}`);
   });
   function addMember(values = {}) {
-    const part = entries(MEMBER_FIELDS, values);
     const card = entry('ID card: Google Drive link or file ID', values.idCard, 'url');
     const problem = h('p', { class: 'error', role: 'alert' });
     card.input.addEventListener('input', () => { problem.textContent = ''; });
-    const member = { heading: h('h2'), remove: button('Remove', () => removeMember(member)), first: part.first, card, problem };
+    const part = inputsFor(values, h('div', { class: 'wide' }, card.el, problem));
+    part.sync(memberNames.get());
+    const member = { heading: h('h2'), remove: button('Remove', () => removeMember(member)), part, card, problem };
     member.read = () => {
       const idCard = driveId(card.input.value);
-      return { ...part.read(), ...(idCard === '' ? {} : { idCard: idCard ?? card.input.value }) };
+      return { ...part.read(memberNames.get()), ...(idCard === '' ? {} : { idCard: idCard ?? card.input.value }) };
     };
-    member.el = h('section', { class: 'member' }, h('div', { class: 'bar' }, member.heading, member.remove),
-      h('div', { class: 'entries' }, part.els, h('div', { class: 'wide' }, card.el, problem)));
+    member.el = h('section', { class: 'member' }, h('div', { class: 'bar' }, member.heading, member.remove), part.grid);
     members.push(member);
     list.append(member.el);
     renumber();
@@ -287,6 +422,7 @@ function showForm() {
     members = members.filter((m) => m !== member);
     const undo = h('p', { class: 'removed' }, `Member ${at + 1} removed. `, button('Undo', () => {
       members.splice(at, 0, member);
+      member.part.sync(memberNames.get());
       undo.replaceWith(member.el);
       renumber();
       refresh();
@@ -316,7 +452,12 @@ function showForm() {
       `${firstUse ? '' : 'Leave this empty to keep the current one. '}At least ${MIN_PASSPHRASE} characters, but longer is much safer, because anyone can download the encrypted file and guess. It cannot be recovered if you forget it. `, suggestion),
     h('div', { class: 'entries' }, pass.el, again.el), passProblem);
 
-  const read = () => ({ team: teamPart.read(), members: members.map((m) => m.read()).filter((m) => Object.keys(m).length) });
+  const read = () => ({
+    team: teamPart.read(teamNames.get()),
+    members: members.map((m) => m.read()).filter((m) => Object.keys(m).length),
+    fields: { team: teamNames.get(), member: memberNames.get() },
+    ...(logo.get() ? { logo: logo.get() } : {}),
+  });
   const before = JSON.stringify(read());
   const changed = () => JSON.stringify(read()) !== before || Boolean(pass.input.value || again.input.value);
   const note = h('p', { class: 'note', role: 'status' });
@@ -371,20 +512,26 @@ function showForm() {
       }
     },
   },
-  firstUse && h('p', { class: 'hint first' }, 'There is no data here yet. Fill in what you need, set a passphrase, and save. If you uploaded a file in the last few minutes, wait for it to appear and refresh instead.'),
-  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Team')), h('div', { class: 'entries' }, teamPart.els)),
+  firstUse && h('p', { class: 'hint first plain' }, 'There is no data here yet. Fill in what you need, set a passphrase, and save. If you uploaded a file in the last few minutes, wait for it to appear and refresh instead.'),
+  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Team')), logo.el, teamPart.grid, teamNames.el),
+  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Member fields')),
+    h('p', { class: 'hint' }, 'Adding or removing a field here changes every member.'), memberNames.el),
   list,
   button('Add member', () => {
-    addMember().first.focus();
+    addMember().part.first()?.focus();
     refresh();
   }, { class: 'button add' }),
   passPart,
+  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Page title')),
+    h('p', { class: 'hint' }, 'The title, description and date on the cards are public, so they are kept apart from this form. ',
+      h('a', { href: metaLink, target: '_blank', rel: 'noopener noreferrer' }, 'Edit them on GitHub'), '.')),
   h('div', { class: 'savebar' }, note,
     !firstUse && button('Cancel', () => { if (mayDiscard()) showTeam(); }),
     save));
   show(form);
   edited = changed;
-  if (!firstUse) teamPart.first.focus({ preventScroll: true });
+  ready = true;
+  if (!firstUse) teamPart.first()?.focus({ preventScroll: true });
 }
 
 const mayDiscard = () => !edited() || confirm('Discard your unsaved changes?');

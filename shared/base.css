@@ -4,16 +4,18 @@
 
 :root{
   color-scheme:light;
-  --bg:#fff;--ink:#0a0a0a;--mute:#595959;--line:#d9d9d9;--dot:#d6d6d6;
+  --bg:#fff;--surface:#fff;--ink:#0a0a0a;--mute:#595959;--line:#d9d9d9;--dot:#d6d6d6;
   --yellow:#ffc800;--on-yellow:#0a0a0a;
   --gutter:clamp(20px,5vw,72px);
+  --page:1520px;
+  --edge:max(var(--gutter),calc(50% - var(--page)/2 + var(--gutter))); /* lines full-width bars up with main */
   --quick:.18s cubic-bezier(.2,.7,.2,1);
 }
-:root[data-theme=dark]{color-scheme:dark;--bg:#0a0a0a;--ink:#f5f5f5;--mute:#a6a6a6;--line:#2e2e2e;--dot:#2c2c2c}
+:root[data-theme=dark]{color-scheme:dark;--bg:#262626;--surface:#323232;--ink:#fafafa;--mute:#c2c2c2;--line:#545454;--dot:#4c4c4c}
 
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--bg);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);scrollbar-gutter:stable;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:400 16px/1.55 "Mozilla Headline",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,p{margin:0}
 h1,h2{font-weight:700}
@@ -26,14 +28,34 @@ button{cursor:pointer}
 .skip{position:absolute;left:var(--gutter);top:-80px;z-index:3;padding:10px 16px;background:var(--yellow);color:var(--on-yellow);font-weight:600}
 .skip:focus{top:12px}
 
+.dots{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+/* Text that sits straight on the grid gets a plain backing, so no dot shows through it. */
+.brand,.intro p,.none,.empty,.editing,.plain{background:var(--bg);box-shadow:0 0 0 6px var(--bg)}
+
+/* Hover floods. hover.js picks where the circles start, and they grow until they cover the element. */
+@property --r{syntax:"<length>";inherits:false;initial-value:0px}
+.button,.chip,.card,.field,.spot{position:relative;isolation:isolate;transition:color var(--quick),border-color var(--quick)}
+:is(.button,.chip,.card,.field,.spot)::before{
+  content:"";position:absolute;inset:-1px;z-index:-1;pointer-events:none;border-radius:inherit;--c:var(--flood,var(--yellow));--e:calc(var(--r) + .6px);
+  background:
+    radial-gradient(circle at var(--x0,50%) var(--y0,50%),var(--c) var(--r),transparent var(--e)),
+    radial-gradient(circle at var(--x1,50%) var(--y1,50%),var(--c) var(--r),transparent var(--e)),
+    radial-gradient(circle at var(--x2,50%) var(--y2,50%),var(--c) var(--r),transparent var(--e)),
+    radial-gradient(circle at var(--x3,50%) var(--y3,50%),var(--c) var(--r),transparent var(--e)),
+    radial-gradient(circle at var(--x4,50%) var(--y4,50%),var(--c) var(--r),transparent var(--e));
+  opacity:0;transition:--r .24s cubic-bezier(.3,.5,.4,1),opacity 0s .24s;
+}
+:is(.button,.chip,.card).lit::before,.copied::before,.field.lit .spot::before{--r:var(--far,200px);opacity:1;transition-delay:0s}
+:is(.button,.chip,.card).lit,.copied{color:var(--on-flood,var(--on-yellow));border-color:var(--flood,var(--yellow))}
+
 /* Header. main starts low enough that the cord never reaches the content, even when pulled. */
-.site-header{position:relative;height:80px;display:flex;align-items:center;padding:0 var(--gutter)}
+.site-header{position:relative;height:80px;display:flex;align-items:center;padding:0 var(--edge)}
 .brand{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.125rem;font-weight:700;text-decoration:none}
 .mark{width:28px;height:28px;overflow:visible}
 .mark>*{fill:currentColor;transform-box:view-box;transform-origin:2.5px 15px}
 .mark>:nth-child(2){transform-origin:6.5px 15px;animation-delay:.08s!important}
 .mark>.y{fill:var(--yellow);transform-origin:12px 15px;animation-delay:.16s!important}
-.cord{position:absolute;top:0;right:calc(var(--gutter) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;cursor:grab;view-transition-name:cord}
+.cord{position:absolute;top:0;right:calc(var(--edge) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;cursor:grab;view-transition-name:cord}
 .cord svg{display:block;width:44px;height:92px;overflow:visible;pointer-events:none}
 .cord:active{cursor:grabbing}
 .cord .mount{fill:var(--ink)}
@@ -56,6 +78,7 @@ html[data-reveal=decrypt]::view-transition-new(root),::view-transition-group(nex
 .scramble-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--ink)}
 .scramble-layer span{position:absolute;text-align:center;white-space:pre}
 
+@media(prefers-reduced-motion:reduce){:is(.button,.chip,.card,.field,.spot),:is(.button,.chip,.card,.field,.spot)::before{transition:none}}
 @media(prefers-reduced-motion:no-preference){
   @media(hover:hover){.brand:hover .mark>*{animation:jiggle .7s ease-in-out}}
   .brand.jiggle .mark>*{animation:jiggle .7s ease-in-out}
@@ -63,8 +86,8 @@ html[data-reveal=decrypt]::view-transition-new(root),::view-transition-group(nex
 /* Each block squashes, hops and settles, a moment after the one before it. */
 @keyframes jiggle{
   16%{transform:scale(1.14,.86)}
-  38%{transform:translateY(-2px) rotate(-6deg) scale(.95,1.07)}
-  58%{transform:rotate(5deg) scale(1.07,.94)}
-  76%{transform:rotate(-3deg) scale(.98,1.02)}
-  90%{transform:rotate(1.2deg)}
+  38%{transform:translateY(-2px) rotate(calc(-6deg*var(--lean,1))) scale(.95,1.07)}
+  58%{transform:rotate(calc(5deg*var(--lean,1))) scale(1.07,.94)}
+  76%{transform:rotate(calc(-3deg*var(--lean,1))) scale(.98,1.02)}
+  90%{transform:rotate(calc(1.2deg*var(--lean,1)))}
 }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Team Data</title>
-<meta name="description" content="Team details, ready to copy into event forms.">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
 <!-- site-head -->
 <link rel="stylesheet" href="../hub/hub.css">
 </head>
@@ -12,12 +12,13 @@
 <!-- site-header -->
 <main>
 <div class="intro">
-<h1 data-scramble>Team Data</h1>
+<h1 data-scramble>{{title}}</h1>
 <p>Pick a team, then enter its passphrase.</p>
 </div>
 <ul class="cards">
 <!-- nested-cards -->
 </ul>
+<label class="editing"><input type="checkbox" id="editing" autocomplete="off">Edit details</label>
 </main>
 <script type="module" src="../shared/header.js"></script>
 </body>

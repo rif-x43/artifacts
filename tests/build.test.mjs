@@ -99,12 +99,22 @@ test('the back button goes before the last </body>', () => {
   assert.match(addBackButton('<p>fragment', '../'), /fragment[\s\S]*Back to hub/);
 });
 
+test('a site page takes its title and id from its folder, escaped', (t) => {
+  const page = '<title>{{title}}</title><!-- site-header --><main data-id="{{id}}">';
+  const dir = tree(t, { 'a/meta.json': { ...meta, title: 'A <b>' }, 'a/source/index.html': page });
+  build({ artifactsDir: dir, out: path.join(dir, '_out') });
+  const html = fs.readFileSync(path.join(dir, '_out/a/index.html'), 'utf8');
+  assert.match(html, /<title>A &lt;b&gt;<\/title>/);
+  assert.match(html, /data-id="a"/);
+});
+
 test('the real artifacts build, with Team Data listing its teams', (t) => {
   const out = path.join(tree(t, {}), 'site');
   build({ out });
   const parent = fs.readFileSync(path.join(out, 'team-data/index.html'), 'utf8');
   assert.match(parent, /<a href="ctf\/"/);
   assert.match(parent, /<a href="hackathon\/"/);
+  assert.match(parent, /\/edit\/main\/artifacts\/team-data\/ctf\/meta\.json"/);
   assert.doesNotMatch(parent, /<!-- |\{\{|Back to hub/);
   for (const page of ['team-data', 'team-data/ctf', 'team-data/hackathon']) {
     const html = fs.readFileSync(path.join(out, page, 'index.html'), 'utf8');

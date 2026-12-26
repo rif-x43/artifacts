@@ -1,5 +1,7 @@
-// Theme choice and logo. Used by every page that has the site header.
+// Theme choice, logo, dots and hovers. Used by every page that has the site header.
 import { hangCord } from './cord.js';
+import { startDots } from './dots.js';
+import { startHovers } from './hover.js';
 import { reveal } from './reveals.js';
 
 const KEY = 'artifacts-theme';
@@ -42,8 +44,14 @@ addEventListener('storage', (e) => {
 });
 
 hangCord(cord, toggle);
+startDots(document.querySelector('.dots'));
+startHovers();
 
 const brand = document.querySelector('.brand');
+// Each jiggle leans a different way and by a different amount.
+brand.addEventListener('pointerenter', () => {
+  brand.style.setProperty('--lean', (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.7));
+});
 brand.addEventListener('pointerdown', () => brand.classList.add('jiggle'));
 brand.addEventListener('animationend', (e) => {
   if (e.target.matches('.y')) brand.classList.remove('jiggle'); // the yellow block finishes last
