@@ -76,8 +76,7 @@ event forms fast. Static files only: no backend, database or accounts.
   a second twice in a row stops using that effect. Reduced motion and unsupported browsers switch at once.
 - The cord is a simulated bead chain. A tap or a pull downwards works it. Pushing it up, a sideways drag or a
   pull that is too short does nothing.
-- The header scrolls away and a slim one slides in when scrolling up. It hides again on the way down, so it does not take
-  room while filling in a form. Always showing it was tried in a demo and took too much of a phone screen.
+- The header scrolls away with the page. A slim one that came back on scrolling up was tried and removed.
 - The dot grid is as tall as the largest window, and nothing is sized by the changing height, so a phone's address bar
   sliding away does not lay the page out or draw the grid again.
 - The site can be installed as an app from `shared/app.webmanifest`. There is no service worker, so it needs a connection.
