@@ -10,7 +10,6 @@ const RESERVED = ['hub', 'shared'];
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 // Page code allowed beside a protected artifact's encrypted data. Anything else stops the build.
 const PAGE_FILE = /\.(html|css|js|mjs|svg|woff2)$/i;
-const DATA_FILE = /^[a-z0-9-]+\.enc\.json$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 export const escapeHtml = (s) =>
@@ -80,12 +79,14 @@ const listFiles = (dir) =>
     .filter((f) => !f.isDirectory())
     .map((f) => path.relative(dir, path.join(f.parentPath, f.name)).split(path.sep).join('/'));
 
-function checkProtected(sourceDir) {
+// The data file is named after its folder, so a file uploaded to the wrong team stops the build.
+function checkProtected(sourceDir, folder) {
+  const dataFile = `${folder}.enc.json`;
   const errors = [];
   for (const file of listFiles(sourceDir)) {
     if (PAGE_FILE.test(file)) continue;
-    if (!DATA_FILE.test(path.posix.basename(file))) {
-      errors.push(`source/${file} is not allowed in a protected artifact. Encrypted data must be named like team.enc.json, with no "(1)" added`);
+    if (file !== dataFile) {
+      errors.push(`source/${file} is not allowed in a protected artifact. Its encrypted data must be named exactly ${dataFile}`);
       continue;
     }
     for (const e of checkEnvelope(fs.readFileSync(path.join(sourceDir, file), 'utf8'))) errors.push(`source/${file} ${e}`);
@@ -116,7 +117,7 @@ export function findArtifacts(dir) {
         const hosted = fs.existsSync(path.join(source, 'index.html'));
         if (!hosted && hasSource) fail('source/ has no index.html');
         if (!hosted && !hasSource && !meta?.claudeUrl) fail('needs source/index.html, or a claudeUrl to link to');
-        if (hasSource && meta?.protected === true) checkProtected(source).forEach(fail);
+        if (hasSource && meta?.protected === true) checkProtected(source, slug.split('/').pop()).forEach(fail);
         if (!problems.length) {
           self = { ...meta, slug, source: hosted ? source : null, parent };
           found.push(self);
@@ -148,12 +149,14 @@ export function findArtifacts(dir) {
 const LOCK =
   '<svg class="lock" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Protected"><path fill="currentColor" d="M3 7h10v8H3z"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
 
-export function renderCard(a) {
+// Pass the parent's slug to list a nested artifact on its parent's own page.
+export function renderCard(a, within = '') {
   const e = escapeHtml;
-  const href = a.source ? `${a.slug}/` : a.claudeUrl;
+  const href = a.source ? `${within ? a.slug.slice(within.length + 1) : a.slug}/` : a.claudeUrl;
   const search = [a.title, a.description, a.category, a.parent?.title ?? ''].join(' ').toLowerCase();
-  const place = a.parent ? `In ${a.parent.title}` : a.category;
-  return `<li class="card" data-category="${e(a.category)}" data-search="${e(search)}"${a.parent ? ' data-nested hidden' : ''}>
+  const nested = a.parent && !within;
+  const place = nested ? `In ${a.parent.title}` : a.category;
+  return `<li class="card" data-category="${e(a.category)}" data-search="${e(search)}"${nested ? ' data-nested hidden' : ''}>
   <h2><a href="${e(href)}" data-scramble>${e(a.title)}</a>${a.protected ? LOCK : ''}</h2>
   <p>${e(a.description)}</p>
   <div class="meta"><span>${e(place)}</span><time datetime="${e(a.date)}">${formatDate(a.date)}</time>${
@@ -170,12 +173,24 @@ export function renderHome(template, artifacts) {
   const parts = {
     state: artifacts.length ? '' : ' data-empty',
     filters: [chip('', 'All', top.length, true), ...used.map(([c, n]) => chip(c, c, n, false))].join('\n'),
-    cards: artifacts.map(renderCard).join('\n'),
+    cards: artifacts.map((a) => renderCard(a)).join('\n'),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     if (!(key in parts)) throw new Error(`hub/index.html: unknown placeholder {{${key}}}`);
     return parts[key];
   });
+}
+
+// The site's own pages ask for the shared head and header with comments. Imported pages have neither.
+export const isSitePage = (html) => html.includes('<!-- site-header -->');
+
+export function fillSitePage(html, hubPath, nested = []) {
+  const partial = (name) =>
+    fs.readFileSync(path.join(ROOT, 'scripts', 'partials', `${name}.html`), 'utf8').trim().replaceAll('{{hub}}', hubPath);
+  return html
+    .replace('<!-- site-head -->', () => partial('head').replaceAll('="./', '="'))
+    .replace('<!-- site-header -->', () => partial('header'))
+    .replace('<!-- nested-cards -->', () => nested.join('\n'));
 }
 
 // The button lives in its own shadow root, so an imported page's styles and the button cannot affect each other.
@@ -195,7 +210,7 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
   const { artifacts, errors } = findArtifacts(artifactsDir);
   if (errors.length) throw new Error(`Build stopped:\n- ${errors.join('\n- ')}`);
 
-  const home = renderHome(fs.readFileSync(path.join(root, 'hub', 'index.html'), 'utf8'), artifacts);
+  const home = fillSitePage(renderHome(fs.readFileSync(path.join(root, 'hub', 'index.html'), 'utf8'), artifacts), './');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   for (const dir of RESERVED) fs.cpSync(path.join(root, dir), path.join(out, dir), { recursive: true });
@@ -210,7 +225,10 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
       if (!/\.html?$/i.test(file)) continue;
       const depth = a.slug.split('/').length + file.split('/').length - 1;
       const page = path.join(target, file);
-      fs.writeFileSync(page, addBackButton(fs.readFileSync(page, 'utf8'), '../'.repeat(depth)));
+      const html = fs.readFileSync(page, 'utf8');
+      const hubPath = '../'.repeat(depth);
+      const nested = artifacts.filter((n) => n.parent === a).map((n) => renderCard(n, a.slug));
+      fs.writeFileSync(page, isSitePage(html) ? fillSitePage(html, hubPath, nested) : addBackButton(html, hubPath));
     }
   }
   return artifacts;

@@ -13,7 +13,7 @@
 
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--bg);-webkit-text-size-adjust:100%}
+html{background:var(--bg);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:400 16px/1.55 "Mozilla Headline",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,p{margin:0}
 h1,h2{font-weight:700}
@@ -31,9 +31,9 @@ button{cursor:pointer}
 .brand{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.125rem;font-weight:700;text-decoration:none}
 .mark{width:28px;height:28px;overflow:visible}
 .mark>*{fill:currentColor;transform-box:view-box;transform-origin:2.5px 15px}
-.mark>:nth-child(2){transform-origin:6.5px 15px;animation-delay:.03s!important}
-.mark>.y{fill:var(--yellow);transform-origin:12px 15px;animation-delay:.06s!important}
-.cord{position:absolute;top:0;right:calc(var(--gutter) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;view-transition-name:cord}
+.mark>:nth-child(2){transform-origin:6.5px 15px;animation-delay:.08s!important}
+.mark>.y{fill:var(--yellow);transform-origin:12px 15px;animation-delay:.16s!important}
+.cord{position:absolute;top:0;right:calc(var(--gutter) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;cursor:grab;view-transition-name:cord}
 .cord svg{display:block;width:44px;height:92px;overflow:visible;pointer-events:none}
 .cord:active{cursor:grabbing}
 .cord .mount{fill:var(--ink)}
@@ -57,8 +57,14 @@ html[data-reveal=decrypt]::view-transition-new(root),::view-transition-group(nex
 .scramble-layer span{position:absolute;text-align:center;white-space:pre}
 
 @media(prefers-reduced-motion:no-preference){
-  @media(hover:hover){.brand:hover .mark>*{animation:shake .19s ease-in-out}}
-  .brand.shake .mark>*{animation:shake .19s ease-in-out}
+  @media(hover:hover){.brand:hover .mark>*{animation:jiggle .7s ease-in-out}}
+  .brand.jiggle .mark>*{animation:jiggle .7s ease-in-out}
 }
-/* All three blocks rock on their bases, one just after another. */
-@keyframes shake{20%{transform:rotate(-6deg)}50%{transform:rotate(5deg)}80%{transform:rotate(-3deg)}}
+/* Each block squashes, hops and settles, a moment after the one before it. */
+@keyframes jiggle{
+  16%{transform:scale(1.14,.86)}
+  38%{transform:translateY(-2px) rotate(-6deg) scale(.95,1.07)}
+  58%{transform:rotate(5deg) scale(1.07,.94)}
+  76%{transform:rotate(-3deg) scale(.98,1.02)}
+  90%{transform:rotate(1.2deg)}
+}

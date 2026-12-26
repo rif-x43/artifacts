@@ -10,7 +10,7 @@ const memory = (storage, key) => ({
   set(value) { try { storage().setItem(key, value); } catch { /* not remembered */ } },
 });
 const last = memory(() => sessionStorage, 'artifacts-last-reveal');
-const slow = memory(() => localStorage, 'artifacts-slow-reveals');
+const slow = memory(() => localStorage, 'artifacts-poor-reveals');
 
 function pick() {
   const tooSlow = slow.get().split(' ');
@@ -36,7 +36,8 @@ export function reveal(change, x, y) {
   });
 }
 
-// On a phone that cannot keep up with an effect, later pulls stop choosing it.
+// An effect that runs below 20 frames a second twice in a row on a phone is not chosen again there.
+const poorRuns = {};
 function watchSpeed(name, transition) {
   if (name === 'circle' || !matchMedia('(pointer: coarse)').matches) return;
   const begin = performance.now();
@@ -47,7 +48,9 @@ function watchSpeed(name, transition) {
   transition.finished.finally(() => {
     running = false;
     const time = performance.now() - begin;
-    if (time > 300 && frames / time < 0.03) slow.set(`${slow.get()} ${name}`.trim());
+    if (time <= 300) return; // cut short by another pull
+    poorRuns[name] = frames / time < 0.02 ? (poorRuns[name] ?? 0) + 1 : 0;
+    if (poorRuns[name] === 2) slow.set(`${slow.get()} ${name}`.trim());
   });
 }
 
