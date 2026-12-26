@@ -1,4 +1,5 @@
 // Builds the site from artifacts/**/meta.json. No packages, no passphrases.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -224,6 +225,18 @@ svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
   return end === -1 ? `${html}\n${button}\n` : `${html.slice(0, end)}${button}\n${html.slice(end)}`;
 }
 
+// Browsers reuse a saved script or style for ten minutes. Adding a version that changes with the files
+// makes a normal refresh show the newest site, with no mix of old and new files.
+function assetVersion(root) {
+  const hash = crypto.createHash('sha256');
+  for (const dir of RESERVED) {
+    for (const file of listFiles(path.join(root, dir)).sort()) hash.update(file).update(fs.readFileSync(path.join(root, dir, file)));
+  }
+  return hash.digest('hex').slice(0, 10);
+}
+const versionPage = (html, v) => html.replace(/((?:src|href)="(?:\.\.\/)*(?:shared|hub)\/[\w./-]+\.(?:js|css))"/g, `$1?v=${v}"`);
+const versionScript = (js, v) => js.replace(/(\bfrom\s+'\.{1,2}\/[\w./-]+\.js)'/g, `$1?v=${v}'`);
+
 // Pages that save files through Claude get a stand-in that saves through the browser instead.
 const savesThroughClaude = (dir) =>
   listFiles(dir).some((f) => /\.(html?|m?js)$/i.test(f) && /\bclaude\b[^]*\.\s*use\b[^]*["'`]downloads["'`]/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
@@ -244,7 +257,14 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
   fs.mkdirSync(out, { recursive: true });
   for (const dir of RESERVED) fs.cpSync(path.join(root, dir), path.join(out, dir), { recursive: true });
   fs.rmSync(path.join(out, 'hub', 'index.html'));
-  fs.writeFileSync(path.join(out, 'index.html'), home);
+  const version = assetVersion(root);
+  for (const dir of RESERVED) {
+    for (const file of listFiles(path.join(out, dir)).filter((f) => f.endsWith('.js'))) {
+      const script = path.join(out, dir, file);
+      fs.writeFileSync(script, versionScript(fs.readFileSync(script, 'utf8'), version));
+    }
+  }
+  fs.writeFileSync(path.join(out, 'index.html'), versionPage(home, version));
 
   for (const a of artifacts) {
     if (!a.source) continue;
@@ -259,7 +279,7 @@ export function build({ root = ROOT, artifactsDir = path.join(root, 'artifacts')
       const hubPath = '../'.repeat(depth);
       const nested = artifacts.filter((n) => n.parent === a).map((n) => renderCard(n, a.slug));
       const imported = () => addBackButton(standIn ? addStandIn(html, hubPath) : html, hubPath);
-      fs.writeFileSync(page, isSitePage(html) ? fillSitePage(html, hubPath, { artifact: a, nested }) : imported());
+      fs.writeFileSync(page, isSitePage(html) ? versionPage(fillSitePage(html, hubPath, { artifact: a, nested }), version) : imported());
     }
   }
   return artifacts;
