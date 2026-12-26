@@ -1,13 +1,11 @@
 /* Design system for pages that belong to the site. Imported artifacts never load this file. */
-/* Titles use a face with ink traps: small cuts where strokes join. It has one weight. */
-@font-face{font-family:"Special Gothic Expanded One";src:url(fonts/special-gothic-expanded-latin.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Special Gothic";src:url(fonts/special-gothic-latin.woff2) format("woff2");font-weight:400 700;font-display:swap}
+/* One typeface throughout. It has ink traps: small cuts where strokes join. */
+@font-face{font-family:"Mozilla Headline";src:url(fonts/mozilla-headline-latin.woff2) format("woff2");font-weight:400 700;font-display:swap}
 
 :root{
   color-scheme:light;
   --bg:#fff;--ink:#0a0a0a;--mute:#595959;--line:#d9d9d9;--dot:#d6d6d6;
   --yellow:#ffc800;--on-yellow:#0a0a0a;
-  --display:"Special Gothic Expanded One","Arial Black",system-ui,sans-serif;
   --gutter:clamp(20px,5vw,72px);
   --quick:.18s cubic-bezier(.2,.7,.2,1);
 }
@@ -16,10 +14,10 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg);-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:400 16px/1.55 "Special Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;min-height:100dvh;color:var(--ink);font:400 16px/1.55 "Mozilla Headline",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,p{margin:0}
-h1,h2{font-family:var(--display);font-weight:400}
-h1{font-size:clamp(2.875rem,9.5vw,6.75rem);letter-spacing:-.02em;line-height:1}
+h1,h2{font-weight:700}
+h1{font-size:clamp(3.5rem,11vw,8rem);letter-spacing:-.025em;line-height:1}
 a{color:inherit}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -30,9 +28,11 @@ button{cursor:pointer}
 
 /* Header. main starts low enough that the cord never reaches the content, even when pulled. */
 .site-header{position:relative;height:80px;display:flex;align-items:center;padding:0 var(--gutter)}
-.brand{display:flex;align-items:center;gap:10px;min-height:44px;font-family:var(--display);text-decoration:none}
+.brand{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.125rem;font-weight:700;text-decoration:none}
 .mark{width:28px;height:28px;overflow:visible}
-.mark .y{fill:var(--yellow);transform-origin:12px 15px;transform-box:view-box}
+.mark>*{fill:currentColor;transform-box:view-box;transform-origin:2.5px 15px}
+.mark>:nth-child(2){transform-origin:6.5px 15px;animation-delay:.03s!important}
+.mark>.y{fill:var(--yellow);transform-origin:12px 15px;animation-delay:.06s!important}
 .cord{position:absolute;top:0;right:calc(var(--gutter) - 14px);width:44px;height:92px;padding:0;border:0;background:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;view-transition-name:cord}
 .cord svg{display:block;width:44px;height:92px;overflow:visible;pointer-events:none}
 .cord:active{cursor:grabbing}
@@ -57,7 +57,8 @@ html[data-reveal=decrypt]::view-transition-new(root),::view-transition-group(nex
 .scramble-layer span{position:absolute;text-align:center;white-space:pre}
 
 @media(prefers-reduced-motion:no-preference){
-  @media(hover:hover){.brand:hover .y{animation:hop .25s ease-out}}
-  .brand.hop .y{animation:hop .25s ease-out}
+  @media(hover:hover){.brand:hover .mark>*{animation:shake .19s ease-in-out}}
+  .brand.shake .mark>*{animation:shake .19s ease-in-out}
 }
-@keyframes hop{40%{transform:translateY(-3px) rotate(8deg)}75%{transform:translateY(0) rotate(-2deg)}}
+/* All three blocks rock on their bases, one just after another. */
+@keyframes shake{20%{transform:rotate(-6deg)}50%{transform:rotate(5deg)}80%{transform:rotate(-3deg)}}
