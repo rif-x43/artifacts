@@ -22,7 +22,7 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 .entry textarea:focus{outline:0;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .entry textarea::placeholder{color:var(--mute);opacity:1}
 .top-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.aligns{display:flex;border:1px solid var(--line)}
+.aligns{display:flex;background:var(--surface);border:1px solid var(--line)}
 .aligns label{position:relative;display:grid;place-items:center;width:44px;height:40px;cursor:pointer;color:var(--mute);transition:color var(--quick)}
 .aligns input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .aligns svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
@@ -30,6 +30,9 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 .aligns label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px;z-index:1}
 @media(hover:hover){.aligns label:not(:has(:checked)):hover{color:var(--ink)}}
 @media(prefers-reduced-motion:reduce){.aligns label{transition:none}}
+.aligns.words label{width:auto;padding:0 16px;font-size:.9375rem;font-weight:600}
+.border{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:.9375rem;font-weight:600}
+.border>span{padding-right:6px}
 .after{margin-top:16px}
 .after .button{min-height:48px}
 #msg{margin-top:12px;width:fit-content}
@@ -78,6 +81,7 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 </div>
 </div>
 </div>
+<div class="border"><span class="plain" id="border-label">Border</span><div class="aligns words" role="radiogroup" aria-labelledby="border-label"><label><input type="radio" name="border" value="thick" checked>Thick</label><label><input type="radio" name="border" value="thin">Thin</label></div></div>
 <div class="actions after"><button id="save" type="submit" class="button primary">Save PDF</button><button id="next" type="button" class="button">Clear for next assignment</button></div>
 <p id="msg" class="plain" role="status"></p>
 </form>
@@ -95,7 +99,12 @@ const FONT = 'Tinos,"Times New Roman",Times,serif';
 /* The sheet, in points. */
 const W = 595.5, H = 842.25, LINE = 2.2, PAD = 30, LEAD = 1.3;
 const ROW1 = 274.85, ROW2 = 475.25, COL = 297;
-const RULES = [[0, ROW1, W, LINE], [0, ROW2, W, LINE], [COL, ROW2, LINE, H - ROW2]];
+// A thin border runs along the middle of where the thick one is, so nothing else moves.
+function rulesFor(border) {
+  const t = border === 'thin' ? 0.7 : LINE;
+  const by = (LINE - t) / 2;
+  return [[0, ROW1 + by, W, t], [0, ROW2 + by, W, t], [COL + by, ROW2 + by, t, H - ROW2 - by]];
+}
 const TITLE_Y = 306.5, FIELD_Y = 543, FIELD_STEP = 33.6;
 
 const pen = document.createElement('canvas').getContext('2d');
@@ -204,7 +213,7 @@ function layout(v) {
   };
   cell(0, COL, [['Date of Performance', 'perf'], ['Date of Submission', 'sub']]);
   cell(COL + LINE, W, [['Student ID', 'sid'], ['Name', 'name'], ['Group', 'grp']], PAD);
-  return { texts, over, questionsY };
+  return { texts, over, questionsY, rules: rulesFor(v.border) };
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -215,10 +224,11 @@ function shape(name, attributes, text = '') {
   return node;
 }
 
-const values = () => ({ ...Object.fromEntries(IDS.map((id) => [id, $(id).value])), align: $('form').elements.align.value });
+const values = () => ({ ...Object.fromEntries(IDS.map((id) => [id, $(id).value])), align: $('form').elements.align.value, border: $('form').elements.border.value });
 function fill(v) {
   for (const id of IDS) $(id).value = v[id] ?? '';
   $('form').elements.align.value = ['center', 'right'].includes(v.align) ? v.align : 'left';
+  $('form').elements.border.value = v.border === 'thin' ? 'thin' : 'thick';
 }
 function say(text, bad) {
   $('msg').textContent = text;
@@ -229,7 +239,7 @@ let page;
 function draw() {
   page = layout(values());
   $('sheet').replaceChildren(
-    ...RULES.map(([x, y, width, height]) => shape('rect', { x, y, width, height, fill: '#000' })),
+    ...page.rules.map(([x, y, width, height]) => shape('rect', { x, y, width, height, fill: '#000' })),
     ...page.texts.map((t) => shape('text', { x: t.x, y: t.y, 'font-size': t.size, 'font-weight': t.bold ? 700 : 400, 'font-family': FONT, fill: '#000' }, t.text)),
   );
   say(page.over.length ? `Too long for its space: ${page.over.join(', ')}. Shorten it before saving.` : '', true);
@@ -282,7 +292,7 @@ const PLAIN = /^[\x20-\x7e\xa0-\xff–—‘’“”…•]*$/;
 function makePdf() {
   const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [W, H] });
   doc.setFillColor(0);
-  for (const rule of RULES) doc.rect(...rule, 'F');
+  for (const rule of page.rules) doc.rect(...rule, 'F');
   for (const { text, x, y, size, bold } of page.texts) {
     if (PLAIN.test(text)) {
       doc.setFont('times', bold ? 'bold' : 'normal');

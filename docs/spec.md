@@ -62,7 +62,7 @@ event forms fast. Static files only: no backend, database or accounts.
 - White outlines in dark mode looked like an inverted page, so there the boxes are filled, the lines are faint and the
   sheet preview is a light grey. The PDF is always white.
 - Numbers are typed, not added. Lines that start with a number, letter or dash get a hanging indent, and Enter continues them.
-- Questions can be left, centred or right. A list moves as one block. The dates are centred in their cell. ID, name and
+- The border can be thick or thin. Questions can be left, centred or right. A list moves as one block. The dates are centred in their cell. ID, name and
   group start near the middle line, with the same margin as the questions. Colons line up in the two bottom cells, because values
   in a column left a gap after short labels.
 
