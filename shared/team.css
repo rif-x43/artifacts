@@ -84,6 +84,7 @@ main h1:focus-visible{outline:0}
 .heading{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
 .heading .logo{width:clamp(64px,9vw,104px);height:clamp(64px,9vw,104px)}
 .heading h1{flex:1 1 min(100%,420px);min-width:0}
+.logo.private{display:block;width:104px;height:104px;margin-top:24px}
 .pick .logo{display:grid;place-items:center;width:96px;height:96px}
 .pick .logo:empty{border-style:dashed;border-color:var(--mute);background:none}
 .pick .logo img{width:100%;height:100%;object-fit:contain;min-height:0}

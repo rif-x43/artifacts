@@ -33,7 +33,8 @@ event forms fast. Static files only: no backend, database or accounts.
 - Each team can add and remove its own fields. The list is saved in the encrypted data, and files without one use
   the starting fields in `shared/team.js`.
 - A team can have a public logo, `<folder>-logo.png`, shown on its card and page. The page redraws a chosen picture
-  as a PNG, which drops hidden photo data, and it is uploaded separately from the encrypted file.
+  as a PNG, which drops hidden photo data, and it is uploaded separately from the encrypted file. Logos were first kept inside the encrypted data. One found there still
+  shows after unlocking, and Edit offers to make it public.
 - If the data file is missing, the page shows an empty form and asks for a passphrase twice.
 - Saving encrypts in the browser, checks that the new file opens, downloads it, and links to the GitHub upload
   page for its folder.

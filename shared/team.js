@@ -37,6 +37,8 @@ const folder = `artifacts/${id}/source`;
 const uploadPage = `${REPO}/upload/main/${folder}`;
 const logoName = `${id.split('/').pop()}-logo.png`; // public, unlike the data
 const hasLogo = Boolean(main.querySelector('.logo'));
+// Logos were first saved inside the encrypted data. One found there is kept until a public one replaces it.
+const oldLogo = () => (!hasLogo && /^data:image\/(png|jpeg|webp);base64,[\w+/]+=*$/.test(team?.logo) ? team.logo : null);
 const metaLink = `${REPO}/edit/main/artifacts/${id}/meta.json`;
 
 let file = null; // the encrypted file, as downloaded
@@ -265,6 +267,7 @@ function showTeam(notice) {
       button('Edit', () => showForm()),
       button('Lock', lock)),
     notice,
+    oldLogo() && h('img', { class: 'logo private', src: oldLogo(), alt: 'Team logo' }),
     h('section', { class: 'member' }, fieldGrid(fieldsOf(team).team, team.team)),
     team.members.map(memberCard),
   );
@@ -354,13 +357,11 @@ function fieldList(name, fields, defaults, onchange) {
 
 // The logo is a public file of its own, so it is uploaded separately from the encrypted data.
 function logoPicker() {
-  const preview = h('div', { class: 'logo' }, hasLogo && h('img', { src: logoName, alt: 'Team logo' }));
+  const old = oldLogo();
+  const preview = h('div', { class: 'logo' }, (hasLogo || old) && h('img', { src: old ?? logoName, alt: 'Team logo' }));
   const next = h('p', { class: 'next', role: 'status' });
   const problem = h('p', { class: 'error', role: 'alert' });
-  const input = h('input', { type: 'file', id: 'logo-file', hidden: true, 'aria-label': 'Logo image', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', onchange: async (e) => {
-    e.stopPropagation();
-    const [picked] = input.files;
-    if (!picked) return;
+  async function prepare(picked) {
     problem.textContent = '';
     try {
       const logo = await makeLogo(picked);
@@ -370,10 +371,18 @@ function logoPicker() {
     } catch {
       problem.textContent = 'That file could not be read as an image. Use PNG, JPG, WebP or SVG.';
     }
+  }
+  const input = h('input', { type: 'file', id: 'logo-file', hidden: true, 'aria-label': 'Logo image', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', onchange: async () => {
+    if (input.files.length) await prepare(input.files[0]);
     input.value = '';
   } });
+  const toBlob = (dataUrl) => {
+    const [type, data] = dataUrl.slice(5).split(';base64,');
+    return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type });
+  };
   return h('div', { class: 'pick' }, preview,
-    h('div', { class: 'actions' }, button(hasLogo ? 'Change logo' : 'Choose a logo', () => input.click())),
+    h('div', { class: 'actions' }, old && button('Make this logo public', () => prepare(toBlob(old))),
+      button(hasLogo || old ? 'Change logo' : 'Choose a logo', () => input.click())),
     hasLogo && link(`${REPO}/delete/main/${folder}/${logoName}`, 'Remove it on GitHub'),
     input, next, problem);
 }
@@ -454,6 +463,7 @@ function showForm() {
     team: teamPart.read(teamNames.get()),
     members: members.map((m) => m.read()).filter((m) => Object.keys(m).length),
     fields: { team: teamNames.get(), member: memberNames.get() },
+    ...(oldLogo() ? { logo: oldLogo() } : {}),
   });
   const before = JSON.stringify(read());
   const changed = () => JSON.stringify(read()) !== before || Boolean(pass.input.value || again.input.value);
