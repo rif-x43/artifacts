@@ -32,7 +32,7 @@ test('builds the fixtures into a working site', (t) => {
   assert.doesNotMatch(home, /data-filter="Hackathon"/, 'empty categories are hidden');
   assert.doesNotMatch(home, /\{\{/);
   for (const [, ref] of home.matchAll(/(?:href|src)="((?:hub|shared)\/[^"]+)"/g)) {
-    assert.ok(fs.existsSync(path.join(out, ref)), `${ref} exists`);
+    assert.ok(fs.existsSync(path.join(out, ref.split('?')[0])), `${ref} exists`);
   }
   assert.match(fs.readFileSync(path.join(out, 'sample-team/alpha/index.html'), 'utf8'), /href="\.\.\/\.\.\/">.*Back to hub/s);
   assert.doesNotMatch(fs.readFileSync(path.join(FIXTURES, 'port-notes/source/index.html'), 'utf8'), /Back to hub/);
@@ -132,7 +132,25 @@ test('the real artifacts build, with Team Data listing its teams', (t) => {
   for (const page of ['team-data', 'team-data/ctf', 'team-data/hackathon']) {
     const html = fs.readFileSync(path.join(out, page, 'index.html'), 'utf8');
     for (const [, ref] of html.matchAll(/(?:href|src)="(\.\.\/[^"]*)"/g)) {
-      assert.ok(fs.existsSync(path.join(out, page, ref)), `${page}: ${ref} exists`);
+      assert.ok(fs.existsSync(path.join(out, page, ref.split('?')[0])), `${page}: ${ref} exists`);
     }
   }
+});
+
+test('every script and style of the site carries the same version, and nothing else does', (t) => {
+  const out = path.join(tree(t, {}), 'site');
+  build({ out });
+  const versions = new Set();
+  for (const page of ['index.html', 'team-data/index.html', 'team-data/ctf/index.html']) {
+    const html = fs.readFileSync(path.join(out, page), 'utf8');
+    for (const [, ref] of html.matchAll(/(?:src|href)="([^"]*(?:shared|hub)\/[^"]*\.(?:js|css)[^"]*)"/g)) versions.add(ref.split('?v=')[1]);
+  }
+  for (const dir of ['shared', 'hub']) {
+    for (const file of fs.readdirSync(path.join(out, dir)).filter((f) => f.endsWith('.js'))) {
+      const js = fs.readFileSync(path.join(out, dir, file), 'utf8');
+      for (const [, ref] of js.matchAll(/^import .* from '([^']+)'/gm)) versions.add(ref.split('?v=')[1]);
+    }
+  }
+  assert.equal(versions.size, 1);
+  assert.match([...versions][0], /^[0-9a-f]{10}$/);
 });

@@ -39,6 +39,9 @@ event forms fast. Static files only: no backend, database or accounts.
 - Saving encrypts in the browser, checks that the new file opens, downloads it, and links to the GitHub upload
   page for its folder.
 
+## Updates
+- The build adds a version to the address of every script and style, so a normal refresh shows the newest site.
+
 ## Imported artifacts
 - Their files are kept exactly as they were. The build adds the "Back to hub" button.
 - Pages that save files through Claude get `shared/claude-outside.js`, which saves through the browser. Every other
