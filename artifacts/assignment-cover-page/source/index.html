@@ -183,16 +183,16 @@ function layout(v) {
   if (questions.over) over.push('Questions');
   place(questions, questionsY, false, v.align);
 
-  // Labels and values form one block, centred in its cell. Colons and values line up, and values share
+  // Labels and values form one block, centred in its cell or at most `margin` from its left line. Colons and values line up, and values share
   // one size when a long one has to shrink. Empty fields keep room for writing by hand.
-  const cell = (start, end, rows) => {
+  const cell = (start, end, rows, margin = Infinity) => {
     const labels = Math.max(...rows.map(([label]) => widthOf(label, 14))) + 14;
     const room = end - start - 32 - labels;
     const values = rows.map(([, id]) => v[id].trim().replace(/\s+/g, ' '));
     let size = 14;
     while (size > 8 && values.some((t) => widthOf(t, size) > room)) size -= 0.25;
     const widest = Math.max(...values.map((t) => widthOf(t, size)));
-    const x = (start + end - labels - Math.min(room, widest || 100)) / 2;
+    const x = start + Math.min(margin, (end - start - labels - Math.min(room, widest || 100)) / 2);
     const valueX = x + labels;
     rows.forEach(([label], i) => {
       const y = FIELD_Y + i * FIELD_STEP;
@@ -203,7 +203,7 @@ function layout(v) {
     });
   };
   cell(0, COL, [['Date of Performance', 'perf'], ['Date of Submission', 'sub']]);
-  cell(COL + LINE, W, [['Student ID', 'sid'], ['Name', 'name'], ['Group', 'grp']]);
+  cell(COL + LINE, W, [['Student ID', 'sid'], ['Name', 'name'], ['Group', 'grp']], PAD);
   return { texts, over, questionsY };
 }
 
