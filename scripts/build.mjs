@@ -46,7 +46,7 @@ export function checkMeta(meta) {
     if (typeof meta[key] !== 'string' || !meta[key].trim()) errors.push(`"${key}" must be text`);
   }
   if (!CATEGORIES.includes(meta.category)) errors.push(`"category" must be one of ${CATEGORIES.join(', ')}`);
-  if (typeof meta.date !== 'string' || !isRealDate(meta.date)) errors.push('"date" must be a real date like 2026-12-26');
+  if (![undefined, ''].includes(meta.date) && (typeof meta.date !== 'string' || !isRealDate(meta.date))) errors.push('"date" must be a real date like 2026-12-26');
   if (typeof meta.protected !== 'boolean') errors.push('"protected" must be true or false');
   if (meta.claudeUrl && !isClaudeUrl(meta.claudeUrl)) errors.push('"claudeUrl" must be an https link on claude.ai or claude.site');
   return errors;
@@ -154,14 +154,12 @@ export function findArtifacts(dir) {
     }
   };
   if (fs.existsSync(dir)) walk(dir, '', null);
-  found.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
+  found.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || a.title.localeCompare(b.title));
   return { artifacts: found, errors };
 }
 
 const LOCK =
   '<svg class="lock" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Protected"><path fill="currentColor" d="M3 7h10v8H3z"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
-
-const REPO = 'https://github.com/rif-x43/artifacts';
 
 // Pass the parent's slug to list a nested artifact on its parent's own page.
 export function renderCard(a, within = '') {
@@ -171,12 +169,12 @@ export function renderCard(a, within = '') {
   const nested = a.parent && !within;
   const claude = a.claudeUrl && a.source
     ? `<a class="claude" href="${e(a.claudeUrl)}" rel="noopener">Open in Claude<span class="sr">: ${e(a.title)}</span></a>` : '';
-  const edit = `<a class="edit" href="${REPO}/edit/main/artifacts/${e(a.slug)}/meta.json" target="_blank" rel="noopener noreferrer">Edit<span class="sr"> details of ${e(a.title)}</span></a>`;
+  const date = a.date ? `<time datetime="${e(a.date)}">${formatDate(a.date)}</time>` : '';
   const place = nested ? `In ${a.parent.title}` : a.category;
   return `<li class="card" data-category="${e(a.category)}" data-search="${e(search)}"${nested ? ' data-nested hidden' : ''}>
   <h2>${a.logo ? `<img class="logo" src="${e(href + a.logo)}" alt="">` : ''}<a href="${e(href)}" data-scramble>${e(a.title)}</a>${a.protected ? LOCK : ''}</h2>
   <p>${e(a.description)}</p>
-  <div class="meta"><span>${e(place)}</span><time datetime="${e(a.date)}">${formatDate(a.date)}</time><span class="links">${claude}${edit}</span></div>
+  <div class="meta"><span>${e(place)}</span>${date}${claude}</div>
 </li>`;
 }
 

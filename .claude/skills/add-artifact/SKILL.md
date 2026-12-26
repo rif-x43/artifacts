@@ -31,7 +31,7 @@ The home page updates itself. Never edit it to add an artifact.
    ```
 
    The description is one line. Categories: Team, CTF, Hackathon, CP, Study, Tools. The date is when the artifact last
-   changed. Leave out `claudeUrl` if there is no original, or if it is not shared publicly.
+   changed, and can be left out. Leave out `claudeUrl` if there is no original, or if it is not shared publicly.
 5. **Check it.** Run `npm run check-import -- <slug>` and act on what it says:
 
    | It reports | Do this |

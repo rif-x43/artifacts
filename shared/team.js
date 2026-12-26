@@ -1,6 +1,6 @@
 // A team page: unlock, copy, edit and save. Decrypted data lives only in this module's variables
 // and the page itself, and lock() clears both.
-import { aimFlood } from './hover.js';
+import { blobSha, LIVE, newest, ours, SaveProblem, upload } from './github.js';
 import { makeLogo } from './logo.js';
 import { reducedMotion } from './reveals.js';
 import { MIN_PASSPHRASE, open, seal, suggestPassphrase, toSecret, WrongPassphrase } from './vault.js';
@@ -36,14 +36,16 @@ const fileName = `${id.split('/').pop()}.enc.json`;
 const folder = `artifacts/${id}/source`;
 const uploadPage = `${REPO}/upload/main/${folder}`;
 const logoName = `${id.split('/').pop()}-logo.png`; // public, unlike the data
-const hasLogo = Boolean(main.querySelector('.logo'));
+let logoSrc = main.querySelector('.logo') && logoName; // null while the team has no public logo
 // Logos were first saved inside the encrypted data. One found there is kept until a public one replaces it.
-const oldLogo = () => (!hasLogo && /^data:image\/(png|jpeg|webp);base64,[\w+/]+=*$/.test(team?.logo) ? team.logo : null);
-const metaLink = `${REPO}/edit/main/artifacts/${id}/meta.json`;
+const oldLogo = () => (!logoSrc && /^data:image\/(png|jpeg|webp);base64,[\w+/]+=*$/.test(team?.logo) ? team.logo : null);
 
 let file = null; // the encrypted file, as downloaded
+let base = null; // the sha of the file on GitHub that a save replaces
 let secret = null; // a key object made from the passphrase, not the passphrase itself
 let team = null; // decrypted data
+let key = null; // the GitHub key for one-click save, if this browser has one
+let keyLoading = Promise.resolve();
 let edited = () => false; // whether the open form has unsaved changes
 
 // Small DOM helpers. Text is always set as text, never as HTML.
@@ -71,19 +73,6 @@ function icon(name) {
   const path = document.createElementNS(svg.namespaceURI, 'path');
   path.setAttribute('d', ICONS[name]);
   svg.append(path);
-  return svg;
-}
-function padlock() {
-  const svg = icon('copy');
-  svg.setAttribute('viewBox', '0 0 18 22');
-  svg.setAttribute('class', 'padlock');
-  const shackle = svg.firstChild;
-  shackle.setAttribute('class', 'shackle');
-  shackle.setAttribute('d', 'M4 11V6a5 5 0 0 1 10 0v5');
-  const body = shackle.cloneNode();
-  body.removeAttribute('class');
-  body.setAttribute('d', 'M1 9h16v13H1z');
-  svg.append(body);
   return svg;
 }
 const button = (text, onclick, props = {}) => h('button', { type: 'button', class: 'button', onclick, ...props }, text);
@@ -138,19 +127,13 @@ async function writeClipboard(text) {
   }
 }
 
-async function copy(el, text, what, event) {
+async function copy(el, text, what) {
   const focused = document.activeElement;
   const done = await writeClipboard(text);
   focused?.focus?.({ preventScroll: true });
   const note = el.querySelector('.note');
   clearTimeout(el.timer);
   note.textContent = done ? 'Copied' : 'Not copied';
-  if (done) {
-    // The flood starts where the field was tapped, or in the middle for the keyboard.
-    const box = el.getBoundingClientRect();
-    const tapped = event?.detail > 0;
-    aimFlood(el, tapped ? event.clientX : box.left + box.width / 2, tapped ? event.clientY : box.top + box.height / 2, 'pointer');
-  }
   el.classList.toggle('copied', done);
   say(done ? `${what} copied` : `${what} could not be copied`);
   el.timer = setTimeout(() => {
@@ -162,12 +145,12 @@ async function copy(el, text, what, event) {
 const copyIcons = () => h('span', { class: 'mark-copy' }, h('span', { class: 'note', 'aria-hidden': 'true' }), h('span', { class: 'spot' }, icon('copy'), icon('tick')));
 
 function field(label, value) {
-  const el = h('button', { type: 'button', class: 'field', 'aria-label': `Copy ${label}: ${value}`, onclick: (e) => copy(el, value, label, e) },
+  const el = h('button', { type: 'button', class: 'field', 'aria-label': `Copy ${label}: ${value}`, onclick: () => copy(el, value, label) },
     h('span', { class: 'label' }, label), h('span', { class: 'value' }, value), copyIcons());
   return el;
 }
 function copyButton(text, getText, what) {
-  const el = h('button', { type: 'button', class: 'button with-icon', onclick: (e) => copy(el, getText(), what, e) }, h('span', {}, text), copyIcons());
+  const el = h('button', { type: 'button', class: 'button with-icon', onclick: () => copy(el, getText(), what) }, h('span', {}, text), copyIcons());
   return el;
 }
 const fieldGrid = (fields, values) =>
@@ -192,7 +175,6 @@ function passphraseField(label, props = {}) {
 }
 
 function showLocked() {
-  const lockIcon = padlock();
   const input = h('input', { id: 'passphrase', type: 'password', placeholder: 'Passphrase', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const pass = { input, reveal: revealButton(input).el };
   const error = h('p', { class: 'error', id: 'unlock-error', role: 'alert' });
@@ -214,9 +196,7 @@ function showLocked() {
         secret = candidate;
         team = data;
         pass.input.value = '';
-        lockIcon.classList.add('open');
-        if (!reducedMotion.matches) await new Promise((done) => { setTimeout(done, 240); });
-        if (!box.isConnected || !team) return;
+        keyLoading = loadKey(candidate);
         showTeam();
         slideOpen();
         title.focus({ preventScroll: true });
@@ -233,7 +213,7 @@ function showLocked() {
       }
     },
   }, h('label', { class: 'sr', for: 'passphrase' }, 'Passphrase'),
-    h('div', { class: 'bar-field' }, lockIcon, pass.input, pass.reveal, submit), error);
+    h('div', { class: 'bar-field' }, pass.input, pass.reveal, submit), error);
   show(box);
   if (matchMedia('(hover: hover)').matches) pass.input.focus({ preventScroll: true });
 }
@@ -241,8 +221,31 @@ function showLocked() {
 function lock() {
   secret = null;
   team = null;
+  key = null;
   if (file) showLocked();
   else start();
+}
+
+// One-click save. The key is stored in this browser, encrypted with the team's passphrase.
+
+const KEY_STORE = `artifacts-key:${id}`;
+const KEY_ID = `${id}/key`;
+async function loadKey(from) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY_STORE));
+    const found = stored && (await open(stored, from, KEY_ID)).key;
+    if (found && secret === from) key = found;
+  } catch { /* sealed with an older passphrase, or no storage: the key has to be pasted again */ }
+}
+async function keepKey(value) {
+  key = value;
+  try {
+    localStorage.setItem(KEY_STORE, JSON.stringify(await seal({ key: value }, secret, KEY_ID)));
+  } catch { /* no storage: the key lasts until the page is locked */ }
+}
+function forgetKey() {
+  key = null;
+  try { localStorage.removeItem(KEY_STORE); } catch { /* there was nothing to remove */ }
 }
 
 // Unlocked
@@ -264,7 +267,7 @@ function showTeam(notice) {
   show(
     h('div', { class: 'actions top' },
       copyButton('Copy whole team', wholeTeam, 'Whole team'),
-      hasLogo && h('a', { class: 'button with-icon', href: logoName, download: logoName }, 'Download logo', icon('download')),
+      logoSrc && h('a', { class: 'button with-icon', href: logoSrc, download: logoName }, 'Download logo', icon('download')),
       button('Edit', () => showForm()),
       button('Lock', lock)),
     notice,
@@ -353,22 +356,22 @@ function fieldList(name, fields, defaults, onchange) {
     add();
   });
   set(current);
-  return { el: h('div', { class: 'names-edit' }, chips, undo, h('div', { class: 'adder' }, adder.el, button('Add field', add)), problem), get: () => current };
+  return { el: h('div', { class: 'names-edit' }, h('h3', {}, name === 'team' ? 'Team fields' : 'Member fields'), chips, undo, h('div', { class: 'adder' }, adder.el, button('Add field', add)), problem), get: () => current };
 }
 
-// The logo is a public file of its own, so it is uploaded separately from the encrypted data.
-function logoPicker() {
+// The logo is a public file of its own. Save sends it along with the encrypted data.
+function logoPicker(onchange) {
   const old = oldLogo();
-  const preview = h('div', { class: 'logo' }, (hasLogo || old) && h('img', { src: old ?? logoName, alt: 'Team logo' }));
-  const next = h('p', { class: 'next', role: 'status' });
+  const preview = h('img', { class: 'logo', src: old ?? logoSrc, alt: 'Team logo', hidden: !(old ?? logoSrc) });
   const problem = h('p', { class: 'error', role: 'alert' });
-  async function prepare(picked) {
+  const picker = { picked: null };
+  async function prepare(file) {
     problem.textContent = '';
     try {
-      const logo = await makeLogo(picked);
-      preview.replaceChildren(h('img', { src: logo.preview, alt: 'New team logo' }));
-      saveFile(logo.blob, logoName);
-      next.replaceChildren('Downloaded ', h('b', {}, logoName), '. Add it on ', link(uploadPage, 'the upload page'), ' and choose “Create a new branch” when you commit.');
+      picker.picked = await makeLogo(file);
+      preview.src = picker.picked.preview;
+      preview.hidden = false;
+      onchange();
     } catch {
       problem.textContent = 'That file could not be read as an image. Use PNG, JPG, WebP or SVG.';
     }
@@ -381,11 +384,47 @@ function logoPicker() {
     const [type, data] = dataUrl.slice(5).split(';base64,');
     return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type });
   };
-  return h('div', { class: 'pick' }, preview,
+  picker.el = h('div', { class: 'pick' }, preview,
     h('div', { class: 'actions' }, old && button('Make this logo public', () => prepare(toBlob(old))),
-      button(hasLogo || old ? 'Change logo' : 'Choose a logo', () => input.click())),
-    hasLogo && link(`${REPO}/delete/main/${folder}/${logoName}`, 'Remove it on GitHub'),
-    input, next, problem);
+      button(old || logoSrc ? 'Change logo' : 'Choose a logo', () => input.click())),
+    input, problem);
+  return picker;
+}
+
+const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=artifacts&description=One-click+save&target_name=rif-x43&expires_in=365&contents=write';
+function keyPicker() {
+  const typed = entry('Paste the key');
+  typed.input.id = 'github-key';
+  typed.input.type = 'password';
+  typed.el.firstChild.htmlFor = 'github-key';
+  const problem = h('p', { class: 'error', role: 'alert' });
+  typed.input.addEventListener('input', () => { problem.textContent = ''; });
+  const inside = h('div', { class: 'in' });
+  const el = h('details', {}, h('summary', {}, 'One-click save'), inside);
+  const steps = () => inside.replaceChildren(
+    h('ol', {},
+      h('li', {}, link(NEW_KEY, 'Create a key on GitHub'), '. Under “Repository access”, pick “Only select repositories” and choose ', h('b', {}, 'artifacts'), '.'),
+      h('li', {}, 'Paste it here and save.')),
+    typed.el, problem,
+    h('p', { class: 'hint' }, 'The key stays in this browser, locked with your passphrase.'));
+  keyLoading.then(() => {
+    if (!key) return steps();
+    inside.replaceChildren(h('p', {}, 'On in this browser.'), button('Turn off', () => {
+      forgetKey();
+      steps();
+      typed.input.focus();
+    }));
+  });
+  return {
+    el,
+    typed: () => typed.input.value.trim(),
+    fail(message) {
+      steps();
+      el.open = true;
+      problem.textContent = message;
+      typed.input.focus();
+    },
+  };
 }
 
 function showForm() {
@@ -454,11 +493,13 @@ function showForm() {
     refresh();
     say('A passphrase has been filled in. Save it somewhere safe.');
   } }, 'Suggest one');
-  const passPart = h('section', { class: 'member' },
-    h('div', { class: 'bar' }, h('h2', {}, firstUse ? 'Set a passphrase' : 'Change the passphrase')),
+  const fold = (name, open, ...content) => h('details', { open }, h('summary', {}, name), h('div', { class: 'in' }, content));
+  const passPart = fold(firstUse ? 'Set a passphrase' : 'Change the passphrase', firstUse,
     h('p', { class: 'hint' },
-      `${firstUse ? '' : 'Leave this empty to keep the current one. '}At least ${MIN_PASSPHRASE} characters, but longer is much safer, because anyone can download the encrypted file and guess. It cannot be recovered if you forget it. `, suggestion),
+      `${firstUse ? '' : 'Leave this empty to keep the current one. '}At least ${MIN_PASSPHRASE} characters. Longer is safer, and it cannot be recovered. `, suggestion),
     h('div', { class: 'entries' }, pass.el, again.el), passProblem);
+  const logo = logoPicker(() => refresh());
+  const keys = LIVE ? keyPicker() : null;
 
   const read = () => ({
     team: teamPart.read(teamNames.get()),
@@ -467,74 +508,121 @@ function showForm() {
     ...(oldLogo() ? { logo: oldLogo() } : {}),
   });
   const before = JSON.stringify(read());
-  const changed = () => JSON.stringify(read()) !== before || Boolean(pass.input.value || again.input.value);
+  const changed = () => JSON.stringify(read()) !== before || Boolean(pass.input.value || again.input.value || logo.picked || keys?.typed());
   const note = h('p', { class: 'note', role: 'status' });
   const save = h('button', { type: 'submit', class: 'button primary' }, 'Save');
+  const byHand = button('Save by hand', () => saveForm(true), { hidden: true });
   const refresh = () => { note.textContent = changed() ? 'Unsaved changes' : ''; };
 
+  // Returns the passphrase and key that were typed, or null after pointing at a mistake.
+  function check() {
+    const badCard = members.find((m) => driveId(m.card.input.value) === null);
+    if (badCard) {
+      badCard.problem.textContent = 'Paste the file’s Google Drive link, or its file ID.';
+      badCard.card.input.focus();
+      return null;
+    }
+    const typed = pass.input.value;
+    const wantsPass = Boolean(firstUse || typed || again.input.value);
+    const wrong = !wantsPass ? '' : typed.length < MIN_PASSPHRASE ? `Use at least ${MIN_PASSPHRASE} characters.`
+      : typed !== again.input.value ? 'The two passphrases are different.' : '';
+    passProblem.textContent = wrong;
+    if (wrong) {
+      passPart.open = true;
+      (typed.length < MIN_PASSPHRASE ? pass : again).input.focus();
+      return null;
+    }
+    const newKey = keys?.typed() ?? '';
+    if (newKey && !/^github_pat_\w+$/.test(newKey)) {
+      keys.fail('Use a key that starts with “github_pat_”. Other kinds can reach all your repos.');
+      return null;
+    }
+    return { newPass: wantsPass ? typed : null, newKey };
+  }
+
   let busy = false;
+  async function saveForm(manual) {
+    if (busy) return;
+    const input = check();
+    if (!input) return;
+    busy = true;
+    save.textContent = 'Saving…';
+    byHand.hidden = true;
+    form.inert = true;
+    try {
+      await keyLoading;
+      const useKey = manual ? '' : input.newKey || key;
+      const data = read();
+      if (useKey && logo.picked) delete data.logo; // the public one replaces it
+      const nextSecret = input.newPass === null ? secret : await toSecret(input.newPass);
+      const nextFile = await seal(data, nextSecret, id);
+      // Prove the new file opens before anything old is replaced.
+      if (JSON.stringify(await open(nextFile, nextSecret, id)) !== JSON.stringify(data)) throw new Error('check failed');
+      if (!form.isConnected) return;
+      const bytes = toBytes(nextFile);
+      let notice;
+      if (useKey) {
+        const newLogo = logo.picked;
+        if (newLogo) {
+          await publishLogo(newLogo, useKey);
+          logo.picked = null;
+        }
+        base = await upload(`${folder}/${fileName}`, bytes, base, useKey);
+        file = nextFile;
+        if (!form.isConnected) return;
+        [secret, team] = [nextSecret, data];
+        if (input.newKey || input.newPass !== null) await keepKey(useKey);
+        if (!form.isConnected) return;
+        notice = h('p', { class: 'saved' }, newLogo ? 'Saved. The new logo reaches the home page in a few minutes.' : 'Saved');
+        say('Saved');
+      } else {
+        ours.add(await blobSha(bytes));
+        [secret, file, team] = [nextSecret, nextFile, data];
+        if (input.newPass !== null && key) await keepKey(key); // lock it with the new passphrase
+        if (!form.isConnected) return;
+        const files = [[new Blob([bytes], { type: 'application/json' }), fileName]];
+        if (logo.picked) files.push([logo.picked.blob, logoName]);
+        files.forEach((f) => saveFile(...f));
+        notice = uploadSteps(files);
+        say(`${files.map((f) => f[1]).join(' and ')} downloaded. Upload to GitHub to finish.`);
+      }
+      showTeam(notice);
+      title.focus({ preventScroll: true });
+      scrollTo({ top: 0 });
+    } catch (problem) {
+      const known = problem instanceof SaveProblem;
+      note.textContent = problem.kind === 'key' ? 'Not saved' : known ? problem.message : 'Saving failed. Try again.';
+      byHand.hidden = !known || problem.kind === 'newer'; // by hand would overwrite the newer version
+      form.inert = false;
+      if (problem.kind === 'key') keys.fail(problem.message);
+    } finally {
+      busy = false;
+      form.inert = false;
+      save.textContent = 'Save';
+    }
+  }
+
   const form = h('form', {
     class: 'edit',
     novalidate: true,
     oninput: refresh,
-    onsubmit: async (e) => {
+    onsubmit: (e) => {
       e.preventDefault();
-      if (busy) return;
-      const badCard = members.find((m) => driveId(m.card.input.value) === null);
-      if (badCard) {
-        badCard.problem.textContent = 'Paste the file’s Google Drive link, or its file ID.';
-        return badCard.card.input.focus();
-      }
-      const typed = pass.input.value;
-      const wantsPass = firstUse || typed || again.input.value;
-      if (wantsPass && typed.length < MIN_PASSPHRASE) {
-        passProblem.textContent = `Use at least ${MIN_PASSPHRASE} characters.`;
-        return pass.input.focus();
-      }
-      if (wantsPass && typed !== again.input.value) {
-        passProblem.textContent = 'The two passphrases are different.';
-        return again.input.focus();
-      }
-      busy = true;
-      save.textContent = 'Encrypting…';
-      form.inert = true;
-      try {
-        const data = read();
-        const nextSecret = wantsPass ? await toSecret(typed) : secret;
-        const nextFile = await seal(data, nextSecret, id);
-        // Prove the new file opens before anything old is replaced.
-        if (JSON.stringify(await open(nextFile, nextSecret, id)) !== JSON.stringify(data)) throw new Error('check failed');
-        if (!form.isConnected) return;
-        [secret, file, team] = [nextSecret, nextFile, data];
-        download();
-        showTeam(uploadSteps());
-        title.focus({ preventScroll: true });
-        scrollTo({ top: 0 });
-        say(`${fileName} downloaded. Upload it to GitHub to finish.`);
-      } catch {
-        note.textContent = 'Saving failed. Nothing was changed. Try again.';
-      } finally {
-        busy = false;
-        form.inert = false;
-        save.textContent = 'Save';
-      }
+      saveForm(false);
     },
   },
-  firstUse && h('p', { class: 'hint first plain' }, 'There is no data here yet. Fill in what you need, set a passphrase, and save. If you uploaded a file in the last few minutes, wait for it to appear and refresh instead.'),
-  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Team')), teamPart.grid, teamNames.el),
-  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Member fields')),
-    h('p', { class: 'hint' }, 'Adding or removing a field here changes every member.'), memberNames.el),
+  firstUse && h('p', { class: 'hint first plain' }, 'There is no data here yet. Fill in what you need, set a passphrase, and save.'),
+  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Team')), teamPart.grid),
   list,
   button('Add member', () => {
     addMember().part.first()?.focus();
     refresh();
   }, { class: 'button add' }),
-  passPart,
-  h('section', { class: 'member' }, h('div', { class: 'bar' }, h('h2', {}, 'Public details')),
-    h('p', { class: 'hint' }, 'Anyone can see the logo, title, description and date, so they are kept apart from this form. Save does not change them.'),
-    logoPicker(),
-    h('p', {}, link(metaLink, 'Edit the title, description and date on GitHub'))),
-  h('div', { class: 'savebar' }, note,
+  h('div', { class: 'folds' }, passPart,
+    fold('Fields', false, teamNames.el, memberNames.el),
+    fold('Logo', false, h('p', { class: 'hint' }, 'Anyone can see the logo.'), logo.el),
+    keys?.el),
+  h('div', { class: 'savebar' }, note, byHand,
     !firstUse && button('Cancel', () => { if (mayDiscard()) showTeam(); }),
     save));
   show(form);
@@ -550,28 +638,57 @@ function saveFile(blob, name) {
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-const download = () => saveFile(new Blob([`${JSON.stringify(file, null, 1)}\n`], { type: 'application/json' }), fileName);
+const toBytes = (sealed) => new TextEncoder().encode(`${JSON.stringify(sealed, null, 1)}\n`);
 
-function uploadSteps() {
+async function publishLogo({ blob, preview }, useKey) {
+  const path = `${folder}/${logoName}`;
+  let current;
+  try {
+    current = await newest(path, useKey);
+  } catch { /* the upload below explains what is wrong */ }
+  await upload(path, new Uint8Array(await blob.arrayBuffer()), current ? await blobSha(current) : null, useKey);
+  logoSrc = preview;
+  const shown = main.querySelector('.heading .logo') ?? h('img', { class: 'logo', alt: 'Team logo' });
+  shown.src = preview;
+  title.before(shown);
+}
+
+function uploadSteps(files) {
+  const names = files.flatMap(([, name], i) => [i ? ' and ' : '', h('b', {}, name)]);
   const box = h('section', { class: 'steps' },
-    h('h2', {}, 'One step left: upload the file'),
+    h('h2', {}, 'One step left: upload to GitHub'),
     h('ol', {},
-      h('li', {}, 'Find ', h('b', {}, fileName), ' in your downloads. If your browser added something like “(1)”, rename it back to exactly this.'),
-      h('li', {}, 'Open ', link(uploadPage, 'the upload page on GitHub'), '. It puts the file in ', h('b', {}, folder), '.'),
-      h('li', {}, 'Add the file, keep “Commit directly to the main branch” selected, and commit. The site updates itself in a few minutes. Until then, refreshing shows the old version, so don’t edit from it.')),
-    h('div', { class: 'actions' }, button('Download again', download), button('Done', () => box.remove())));
+      h('li', {}, 'Find ', names, ' in your downloads. If your browser added something like “(1)”, rename it back.'),
+      h('li', {}, 'Add it on ', link(uploadPage, 'the upload page'), ' and commit to main.')),
+    LIVE && h('p', {}, 'To skip this next time, open Edit and set up One-click save.'),
+    h('div', { class: 'actions' }, files.map((f) => button(files.length > 1 ? `Download ${f[1]}` : 'Download again', () => saveFile(...f))),
+      button('Done', () => box.remove())));
   return box;
 }
 
 // Starting up
 
+// GitHub has a saved file at once, while the site needs a few minutes. If GitHub does not answer, the site's copy is used.
+async function loadFile() {
+  if (LIVE) {
+    try {
+      const bytes = await newest(`${folder}/${fileName}`);
+      if (bytes) return bytes;
+    } catch { /* offline, slow or too many requests */ }
+  }
+  const response = await fetch(fileName, { cache: 'no-cache' });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(String(response.status));
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 async function start() {
   show(h('p', { class: 'hint' }, 'Loading…'));
   try {
-    const response = await fetch(fileName, { cache: 'no-cache' });
-    if (response.status === 404) return showForm();
-    if (!response.ok) throw new Error(String(response.status));
-    file = await response.json();
+    const bytes = await loadFile();
+    base = bytes && await blobSha(bytes);
+    if (!bytes) return showForm();
+    file = JSON.parse(new TextDecoder().decode(bytes));
     showLocked();
   } catch {
     show(h('p', { class: 'error', role: 'alert' }, 'The data file could not be loaded. Check your connection.'), button('Try again', start));

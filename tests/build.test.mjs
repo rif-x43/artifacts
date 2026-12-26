@@ -44,6 +44,16 @@ test('an empty hub still builds', (t) => {
   assert.match(fs.readFileSync(path.join(dir, 'site/index.html'), 'utf8'), /data-empty/);
 });
 
+test('an artifact without a date comes after the dated ones and shows none', (t) => {
+  const { date, ...undated } = meta;
+  const files = { 'a/meta.json': { ...undated, title: 'A' }, 'b/meta.json': meta };
+  for (const slug of ['a', 'b']) files[`${slug}/source/index.html`] = '<p>x</p>';
+  const { artifacts, errors } = findArtifacts(tree(t, files));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(artifacts.map((a) => a.slug), ['b', 'a']);
+  assert.doesNotMatch(renderCard(artifacts[1]), /<time|undefined/);
+});
+
 test('a failed build leaves the previous site alone', (t) => {
   const dir = tree(t, { 'a/x/meta.json': '{', 'site/index.html': 'old' });
   assert.throws(() => build({ artifactsDir: path.join(dir, 'a'), out: path.join(dir, 'site') }), /Build stopped/);
@@ -53,6 +63,7 @@ test('a failed build leaves the previous site alone', (t) => {
 test('meta.json is checked', () => {
   assert.deepEqual(checkMeta(meta), []);
   assert.deepEqual(checkMeta({ ...meta, claudeUrl: '' }), []);
+  assert.deepEqual(checkMeta({ ...meta, date: undefined }), [], 'the date can be left out');
   for (const bad of [{ title: ' ' }, { description: 3 }, { category: 'Misc' }, { date: '2026-02-30' }, { date: '1/2/26' },
     { protected: 'yes' }, { claudeUrl: 'javascript:alert(1)' }, { claudeUrl: 'https://claude.ai.evil.test/x' }, { phone: '1' }]) {
     assert.equal(checkMeta({ ...meta, ...bad }).length, 1, JSON.stringify(bad));
@@ -127,7 +138,7 @@ test('the real artifacts build, with Team Data listing its teams', (t) => {
   const parent = fs.readFileSync(path.join(out, 'team-data/index.html'), 'utf8');
   assert.match(parent, /<a href="ctf\/"/);
   assert.match(parent, /<a href="hackathon\/"/);
-  assert.match(parent, /\/edit\/main\/artifacts\/team-data\/ctf\/meta\.json"/);
+  assert.doesNotMatch(parent, /github\.com/);
   assert.doesNotMatch(parent, /<!-- |\{\{|Back to hub/);
   for (const page of ['team-data', 'team-data/ctf', 'team-data/hackathon']) {
     const html = fs.readFileSync(path.join(out, page, 'index.html'), 'utf8');

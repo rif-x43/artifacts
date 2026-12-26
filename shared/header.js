@@ -1,7 +1,6 @@
-// Theme choice, logo, dots and hovers. Used by every page that has the site header.
+// Theme choice, logo and dots. Used by every page that has the site header.
 import { hangCord } from './cord.js';
 import { startDots } from './dots.js';
-import { startHovers } from './hover.js';
 import { reveal } from './reveals.js';
 
 const KEY = 'artifacts-theme';
@@ -45,7 +44,6 @@ addEventListener('storage', (e) => {
 
 hangCord(cord, toggle);
 startDots(document.querySelector('.dots'));
-startHovers();
 
 const brand = document.querySelector('.brand');
 // Each jiggle leans a different way and by a different amount.

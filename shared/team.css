@@ -5,13 +5,12 @@ h2{font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere}
 main h1:focus-visible{outline:0}
 .error{color:var(--ink);font-weight:600}
 .error:empty,.edit .note:empty{display:none}
-.error::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.5em;background:var(--yellow);outline:1.5px solid var(--ink)}
 .hint{color:var(--mute);max-width:62ch}
 
-.button{--flood:var(--ink);--on-flood:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;background:var(--surface);border:1px solid var(--ink);color:var(--ink);font-weight:600;text-decoration:none}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;background:var(--surface);border:1px solid var(--ink);color:var(--ink);font-weight:600;text-decoration:none;transition:background-color var(--quick),border-color var(--quick),color var(--quick)}
 .button.primary{background:var(--yellow);border-color:var(--yellow);color:var(--on-yellow);padding:0 24px}
+@media(hover:hover){.button:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}}
 .link{min-height:32px;padding:0;background:none;border:0;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
-.button.primary.lit{color:var(--on-flood);border-color:var(--flood)}
 .link:hover{text-decoration-thickness:2px}
 .icon{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -20,45 +19,45 @@ main h1:focus-visible{outline:0}
 .mark-copy{display:inline-flex;align-items:center;gap:6px}
 .mark-copy .note{font-size:.8125rem;font-weight:600}
 .tick,.copied .copy{display:none}
-.copied{--flood:var(--yellow)!important;--on-flood:var(--on-yellow)!important}
+.copied,.button.copied:hover{background:var(--yellow);color:var(--on-yellow);border-color:var(--yellow)}
 .copied .tick{display:block;stroke-width:2.4}
-.spot{display:grid;place-items:center;width:36px;height:36px;margin:-10px;border-radius:50%}
-.spot::before{inset:0}
-.field.lit .spot,.copied .spot{color:var(--on-yellow)}
-.copied .spot::before{opacity:0!important}
+/* The round spot behind a copy icon. */
+.spot{position:relative;display:grid;place-items:center;width:36px;height:36px;margin:-10px}
+.spot::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--yellow);transform:scale(0);transition:transform var(--quick)}
+.spot .icon{position:relative}
 .button .note:empty{display:none}
 .fields{display:grid;gap:1px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));padding:1px}
-.field{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:2px 12px;min-height:68px;margin:-1px 0 0 -1px;padding:10px 16px;background:var(--surface);border:1px solid var(--line);text-align:left}
+.field{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:2px 12px;min-height:68px;margin:-1px 0 0 -1px;padding:10px 16px;background:var(--surface);border:1px solid var(--line);text-align:left;transition:background-color var(--quick),border-color var(--quick)}
 .field .label{grid-column:1;color:var(--mute);font-size:.875rem;line-height:1.3}
 .field .value{grid-column:1;font-weight:500;overflow-wrap:anywhere;line-height:1.35}
 .field .mark-copy{grid-column:2;grid-row:1/3;color:var(--mute)}
 .field.copied :is(.label,.mark-copy){color:inherit}
 .field:focus-visible{z-index:1;outline-offset:0}
-.field.lit:not(.copied){border-color:var(--ink);z-index:1}
+.field.copied{background:var(--yellow);border-color:var(--yellow)}
+@media(hover:hover){
+  .field:not(.copied):hover{border-color:var(--ink);z-index:1}
+  .field:not(.copied):hover .spot{color:var(--on-yellow)}
+  .field:not(.copied):hover .spot::before{transform:none}
+}
 
 .member{margin-top:44px}
 .actions.top+.member{margin-top:24px}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
 
-/* Locked: one bar, like the search on the home page. */
-.lock{max-width:560px}
-.lock .bar-field{display:flex;align-items:center;height:60px;padding-left:18px;background:var(--surface);border:1.5px solid var(--ink)}
-.lock .bar-field:focus-within{box-shadow:0 0 0 3px var(--yellow)}
-.lock .padlock{flex:none;width:18px;height:22px;overflow:visible;fill:currentColor}
-.lock .shackle{fill:none;stroke:currentColor;stroke-width:2;transform-origin:14px 11px;transition:transform .2s cubic-bezier(.2,.7,.2,1)}
-.lock .open .shackle{transform:translateY(-2px) rotate(28deg)}
-.lock input{flex:1;min-width:0;height:100%;padding:0 14px;background:none;border:0;outline:0;font-size:1.125rem}
+/* Locked: one plain bar with no border. */
+.lock{max-width:520px}
+.lock .bar-field{display:flex;height:56px;background:var(--fill)}
+.lock input{flex:1;min-width:0;padding:0 18px;background:none;border:0;outline:0;font-size:1.125rem}
 .lock input::placeholder{color:var(--mute);opacity:1}
 .lock .reveal{position:static;height:100%;color:var(--mute)}
 .lock .reveal:hover{color:var(--ink)}
 .lock input:placeholder-shown+.reveal{display:none}
-.lock .button{align-self:stretch;border-width:0;min-width:104px}
-.lock .button::before{inset:0}
+.lock .button{border:0;min-width:104px}
 .lock .error{margin-top:14px;width:fit-content}
 .entry{display:grid;gap:6px;align-content:end}
 .entry label{font-size:.9375rem;font-weight:600}
 .entry input{width:100%;height:48px;padding:0 14px;background:var(--bg);border:1px solid var(--mute);border-radius:0;font-size:1rem}
-.entry input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--yellow)}
+.entry input:focus{outline:0;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .entry input::placeholder{color:var(--mute);opacity:1}
 .secret{position:relative}
 .secret input{padding-right:72px}
@@ -69,37 +68,48 @@ main h1:focus-visible{outline:0}
 .entries .wide{grid-column:1/-1;display:grid;gap:8px}
 .edit>.member,.members .member{margin-top:16px;padding:clamp(16px,2.4vw,28px);background:var(--surface);border:1px solid var(--line)}
 .edit>.hint{margin:0 0 24px}
-.member .hint{margin:-4px 0 18px}
 .names{display:flex;flex-wrap:wrap;gap:8px}
 .name{display:inline-flex;align-items:center;min-height:36px;padding-left:12px;background:var(--bg);border:1px solid var(--line);overflow-wrap:anywhere}
 .name button{width:36px;align-self:stretch;padding:0;background:none;border:0;font-size:1.25rem;line-height:1;color:var(--mute);transition:background-color var(--quick),color var(--quick)}
-.name button:is(:hover,:focus-visible){background:var(--yellow);color:var(--on-yellow)}
+.name button:is(:hover,:focus-visible){background:var(--ink);color:var(--bg)}
 .names-edit{display:grid;gap:14px}
-.entries+.names-edit{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.names-edit h3{margin:0;font-size:1rem}
+.names-edit+.names-edit{margin-top:32px}
 .undo:empty{display:none}
 .adder{display:flex;align-items:end;gap:8px;max-width:440px}
 .adder .entry{flex:1;min-width:0}
 .adder .button{height:48px}
 .names-edit .error{margin:0}
-.pick{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-bottom:24px}
-.pick :is(.error,.next){width:100%;margin:0}
-.pick .next:empty{display:none}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.pick .error{width:100%;margin:0}
 
 .heading{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
 .heading .logo{width:clamp(64px,9vw,104px);height:clamp(64px,9vw,104px)}
 .heading h1{flex:1 1 min(100%,420px);min-width:0}
 .logo.private{display:block;width:104px;height:104px;margin-top:24px}
-.pick .logo{display:grid;place-items:center;width:96px;height:96px}
-.pick .logo:empty{border-style:dashed;border-color:var(--mute);background:none}
-.pick .logo img{width:100%;height:100%;object-fit:contain;min-height:0}
+.pick .logo{width:96px;height:96px}
 .edit .error{margin-top:12px}
 .add{margin-top:28px}
+/* Everything that is rarely needed stays folded away. */
+.folds{margin-top:44px;background:var(--surface);border:1px solid var(--line)}
+.folds details+details{border-top:1px solid var(--line)}
+.folds summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 clamp(16px,2.4vw,28px);font-weight:600;cursor:pointer;list-style:none}
+.folds summary::-webkit-details-marker{display:none}
+.folds summary::after{content:"+";margin-left:auto;font-size:1.5rem;font-weight:400;line-height:1;color:var(--mute)}
+.folds [open]>summary::after{content:"\2212"}
+.folds summary:hover::after{color:var(--ink)}
+.folds summary:focus-visible{outline-offset:-3px}
+.folds .in{padding:4px clamp(16px,2.4vw,28px) 28px}
+.folds .in>*{margin:0}
+.folds .in>*+*:not(:empty){margin-top:18px}
+.folds ol{padding-left:1.3em;max-width:62ch}
+.folds li+li{margin-top:8px}
+.folds .in>.entry{max-width:440px}
 .removed{margin-top:44px;padding:16px;border:1px dashed var(--mute)}
 /* Runs the full width of the window, so nothing shows past its ends. */
-.savebar{position:fixed;inset:auto 0 0;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px var(--edge) max(12px,env(safe-area-inset-bottom));background:var(--surface);border-top:1.5px solid var(--ink)}
-.savebar .note{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:600;line-height:1.25}
+.savebar{position:fixed;inset:auto 0 0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:12px var(--edge) max(12px,env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+.savebar .note{flex:1 1 110px;font-weight:600;line-height:1.25}
 .savebar .note:empty{display:none}
-.savebar .note::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--yellow);outline:1.5px solid var(--ink)}
 .edit{padding-bottom:48px}
 .edit input{scroll-margin-bottom:110px;scroll-margin-top:24px}
 
@@ -107,9 +117,10 @@ main h1:focus-visible{outline:0}
 .steps ol{margin:14px 0 20px;padding-left:1.3em;max-width:68ch}
 .steps li{margin:8px 0}
 .steps b{overflow-wrap:anywhere}
-.steps .button{--flood:var(--on-yellow);--on-flood:var(--yellow);background:none;border-color:var(--on-yellow);color:var(--on-yellow)}
-.steps .button.lit{color:var(--on-flood)}
+.steps .button{background:none;border-color:var(--on-yellow);color:var(--on-yellow)}
+@media(hover:hover){.steps .button:hover{background:var(--on-yellow);color:var(--yellow)}}
+.saved{margin-top:20px;font-weight:600}
 .steps :focus-visible{outline-color:var(--on-yellow)}
 
 @media(max-width:560px){.bar .actions,.actions.top{width:100%}.actions .button{flex:1 1 auto}}
-@media(prefers-reduced-motion:reduce){.lock .shackle,.name button{transition:none}}
+@media(prefers-reduced-motion:reduce){.button,.field,.spot::before,.name button{transition:none}}
