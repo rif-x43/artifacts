@@ -29,10 +29,11 @@ build script. No packages, backend or accounts. Decisions and their reasons are 
 - Before a PR, check phone (360px) and desktop in light and dark, and share screenshots with made-up data.
 
 ## Design
-- White, black and `#FFC800`, with one grey. Dark mode is charcoal. On light backgrounds yellow is only a fill under black
+- White, black and `#FFC800`, with one grey. Dark mode is black, not grey. On light backgrounds yellow is only a fill under black
   text. In dark mode it may also colour text and icons.
 - Mozilla Headline throughout. Square corners, apart from the logo and small round details.
 - No gradients that look like gradients, glows, filler, custom cursors or scroll effects.
+- Hover fills are black or white, never yellow. Cards never fill. The circle behind a copy icon is the one yellow hover.
 - Small interactions take 150 to 250ms, theme reveals 400 to 700ms. Reduced motion makes everything instant.
 - Use the variables in `shared/base.css`, not new colours. Everything works by keyboard and at 360px.
 - Imported artifacts keep their own design and get only the "Back to hub" button.

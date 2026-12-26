@@ -1,6 +1,6 @@
-// Hovering floods a button or card with colour in growing circles. Where they start is random,
+// Hovering floods a button with colour in growing circles. Where they start is random,
 // and the same kind of start never comes twice in a row. base.css draws the circles.
-const HOSTS = '.button, .chip:not([aria-pressed=true]), .card, .field';
+const HOSTS = '.button, .chip:not([aria-pressed=true]), .field';
 const SPOTS = 5; // circles that base.css can draw at once
 
 const random = (low, high) => low + Math.random() * (high - low);

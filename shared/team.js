@@ -74,16 +74,16 @@ function icon(name) {
   return svg;
 }
 function padlock() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 48 60');
+  const svg = icon('copy');
+  svg.setAttribute('viewBox', '0 0 18 22');
   svg.setAttribute('class', 'padlock');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const [name, d] of [['shackle', 'M12 32V17a12 12 0 0 1 24 0v15'], ['body', 'M7 27h34a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V30a3 3 0 0 1 3-3z'], ['hole', 'M24 36a4 4 0 0 1 2 7.5V49h-4v-5.500a4 4 0 0 1 2-7.500z']]) {
-    const path = document.createElementNS(svg.namespaceURI, 'path');
-    path.setAttribute('class', name);
-    path.setAttribute('d', d);
-    svg.append(path);
-  }
+  const shackle = svg.firstChild;
+  shackle.setAttribute('class', 'shackle');
+  shackle.setAttribute('d', 'M4 11V6a5 5 0 0 1 10 0v5');
+  const body = shackle.cloneNode();
+  body.removeAttribute('class');
+  body.setAttribute('d', 'M1 9h16v13H1z');
+  svg.append(body);
   return svg;
 }
 const button = (text, onclick, props = {}) => h('button', { type: 'button', class: 'button', onclick, ...props }, text);
@@ -175,26 +175,26 @@ const fieldGrid = (fields, values) =>
 
 // Locked
 
-function passphraseField(label, props = {}) {
-  const input = h('input', { id: props.id, type: 'password', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', oninput: props.oninput });
-  const reveal = h('button', { type: 'button', class: 'reveal', 'aria-pressed': 'false', 'aria-label': 'Show passphrase', onclick: () => setShown(input.type === 'password') }, 'Show');
+function revealButton(input) {
+  const el = h('button', { type: 'button', class: 'reveal', 'aria-pressed': 'false', 'aria-label': 'Show passphrase', onclick: () => setShown(input.type === 'password') }, 'Show');
   function setShown(shown) {
     input.type = shown ? 'text' : 'password';
-    reveal.textContent = shown ? 'Hide' : 'Show';
-    reveal.setAttribute('aria-pressed', String(shown));
+    el.textContent = shown ? 'Hide' : 'Show';
+    el.setAttribute('aria-pressed', String(shown));
   }
-  return { el: h('div', { class: 'entry' }, h('label', { for: props.id }, label), h('div', { class: 'secret' }, input, reveal)), input, setShown };
+  return { el, setShown };
+}
+
+function passphraseField(label, props = {}) {
+  const input = h('input', { id: props.id, type: 'password', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const { el, setShown } = revealButton(input);
+  return { el: h('div', { class: 'entry' }, h('label', { for: props.id }, label), h('div', { class: 'secret' }, input, el)), input, setShown };
 }
 
 function showLocked() {
   const lockIcon = padlock();
-  // Every key pressed nudges the padlock a random way.
-  const nudge = () => {
-    if (reducedMotion.matches) return;
-    const turn = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6);
-    lockIcon.animate({ rotate: ['0deg', `${turn}deg`, `${-turn / 3}deg`, '0deg'] }, { duration: 220, easing: 'ease-out' });
-  };
-  const pass = passphraseField('Passphrase', { id: 'passphrase', oninput: nudge });
+  const input = h('input', { id: 'passphrase', type: 'password', placeholder: 'Passphrase', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const pass = { input, reveal: revealButton(input).el };
   const error = h('p', { class: 'error', id: 'unlock-error', role: 'alert' });
   const submit = h('button', { type: 'submit', class: 'button primary' }, 'Unlock');
   pass.input.setAttribute('aria-describedby', error.id);
@@ -232,7 +232,8 @@ function showLocked() {
         submit.textContent = 'Unlock';
       }
     },
-  }, h('div', { class: 'tile' }, lockIcon), h('div', { class: 'keys' }, pass.el, submit, error));
+  }, h('label', { class: 'sr', for: 'passphrase' }, 'Passphrase'),
+    h('div', { class: 'bar-field' }, lockIcon, pass.input, pass.reveal, submit), error);
   show(box);
   if (matchMedia('(hover: hover)').matches) pass.input.focus({ preventScroll: true });
 }

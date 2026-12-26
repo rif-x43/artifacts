@@ -8,8 +8,8 @@ main h1:focus-visible{outline:0}
 .error::before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.5em;background:var(--yellow);outline:1.5px solid var(--ink)}
 .hint{color:var(--mute);max-width:62ch}
 
-.button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;background:var(--surface);border:1px solid var(--ink);color:var(--ink);font-weight:600;text-decoration:none}
-.button.primary{--flood:var(--ink);--on-flood:var(--bg);background:var(--yellow);border-color:var(--yellow);color:var(--on-yellow);padding:0 24px}
+.button{--flood:var(--ink);--on-flood:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;background:var(--surface);border:1px solid var(--ink);color:var(--ink);font-weight:600;text-decoration:none}
+.button.primary{background:var(--yellow);border-color:var(--yellow);color:var(--on-yellow);padding:0 24px}
 .link{min-height:32px;padding:0;background:none;border:0;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .button.primary.lit{color:var(--on-flood);border-color:var(--flood)}
 .link:hover{text-decoration-thickness:2px}
@@ -20,6 +20,7 @@ main h1:focus-visible{outline:0}
 .mark-copy{display:inline-flex;align-items:center;gap:6px}
 .mark-copy .note{font-size:.8125rem;font-weight:600}
 .tick,.copied .copy{display:none}
+.copied{--flood:var(--yellow)!important;--on-flood:var(--on-yellow)!important}
 .copied .tick{display:block;stroke-width:2.4}
 .spot{display:grid;place-items:center;width:36px;height:36px;margin:-10px;border-radius:50%}
 .spot::before{inset:0}
@@ -39,18 +40,21 @@ main h1:focus-visible{outline:0}
 .actions.top+.member{margin-top:24px}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px}
 
-/* Locked */
-.lock{display:grid;grid-template-columns:168px minmax(0,1fr);max-width:640px;border:1.5px solid var(--ink);background:var(--surface)}
-.lock .tile{display:grid;place-items:center;background:var(--yellow)}
-.lock .keys{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px 8px;padding:32px 28px}
-.lock .button{height:48px}
-.lock .error{grid-column:1/-1}
-.padlock{width:72px;height:90px;overflow:visible;transform-origin:50% 60%}
-.padlock .shackle{fill:none;stroke:var(--on-yellow);stroke-width:6;transform-origin:36px 32px;transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
-.padlock .body{fill:var(--on-yellow)}
-.padlock .hole{fill:var(--yellow)}
-.lock:is(:hover,:focus-within) .shackle{transform:translateY(-3px)}
-.lock .open .shackle{transform:translateY(-8px) rotate(24deg)}
+/* Locked: one bar, like the search on the home page. */
+.lock{max-width:560px}
+.lock .bar-field{display:flex;align-items:center;height:60px;padding-left:18px;background:var(--surface);border:1.5px solid var(--ink)}
+.lock .bar-field:focus-within{box-shadow:0 0 0 3px var(--yellow)}
+.lock .padlock{flex:none;width:18px;height:22px;overflow:visible;fill:currentColor}
+.lock .shackle{fill:none;stroke:currentColor;stroke-width:2;transform-origin:14px 11px;transition:transform .2s cubic-bezier(.2,.7,.2,1)}
+.lock .open .shackle{transform:translateY(-2px) rotate(28deg)}
+.lock input{flex:1;min-width:0;height:100%;padding:0 14px;background:none;border:0;outline:0;font-size:1.125rem}
+.lock input::placeholder{color:var(--mute);opacity:1}
+.lock .reveal{position:static;height:100%;color:var(--mute)}
+.lock .reveal:hover{color:var(--ink)}
+.lock input:placeholder-shown+.reveal{display:none}
+.lock .button{align-self:stretch;border-width:0;min-width:104px}
+.lock .button::before{inset:0}
+.lock .error{margin-top:14px;width:fit-content}
 .entry{display:grid;gap:6px;align-content:end}
 .entry label{font-size:.9375rem;font-weight:600}
 .entry input{width:100%;height:48px;padding:0 14px;background:var(--bg);border:1px solid var(--mute);border-radius:0;font-size:1rem}
@@ -107,5 +111,5 @@ main h1:focus-visible{outline:0}
 .steps .button.lit{color:var(--on-flood)}
 .steps :focus-visible{outline-color:var(--on-yellow)}
 
-@media(max-width:560px){.lock,.lock .keys{grid-template-columns:minmax(0,1fr)}.lock .tile{padding:20px}.padlock{width:52px;height:65px}.lock .keys{padding:20px}.bar .actions,.actions.top{width:100%}.actions .button{flex:1 1 auto}}
-@media(prefers-reduced-motion:reduce){.padlock .shackle,.name button{transition:none}}
+@media(max-width:560px){.bar .actions,.actions.top{width:100%}.actions .button{flex:1 1 auto}}
+@media(prefers-reduced-motion:reduce){.lock .shackle,.name button{transition:none}}

@@ -11,7 +11,7 @@
   --edge:max(var(--gutter),calc(50% - var(--page)/2 + var(--gutter))); /* lines full-width bars up with main */
   --quick:.18s cubic-bezier(.2,.7,.2,1);
 }
-:root[data-theme=dark]{color-scheme:dark;--bg:#262626;--surface:#323232;--ink:#fafafa;--mute:#c2c2c2;--line:#545454;--dot:#4c4c4c}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a0a0a;--surface:#0a0a0a;--ink:#f5f5f5;--mute:#a6a6a6;--line:#2e2e2e;--dot:#2c2c2c}
 
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -37,8 +37,8 @@ button{cursor:pointer}
 
 /* Hover floods. hover.js picks where the circles start, and they grow until they cover the element. */
 @property --r{syntax:"<length>";inherits:false;initial-value:0px}
-.button,.chip,.card,.field,.spot{position:relative;isolation:isolate;transition:color var(--quick),border-color var(--quick)}
-:is(.button,.chip,.card,.field,.spot)::before{
+.button,.chip,.field,.spot{position:relative;isolation:isolate;transition:color var(--quick),border-color var(--quick)}
+:is(.button,.chip,.field,.spot)::before{
   content:"";position:absolute;inset:-1px;z-index:-1;pointer-events:none;border-radius:inherit;--c:var(--flood,var(--yellow));--e:calc(var(--r) + .6px);
   background:
     radial-gradient(circle at var(--x0,50%) var(--y0,50%),var(--c) var(--r),transparent var(--e)),
@@ -48,8 +48,8 @@ button{cursor:pointer}
     radial-gradient(circle at var(--x4,50%) var(--y4,50%),var(--c) var(--r),transparent var(--e));
   opacity:0;transition:--r .24s cubic-bezier(.3,.5,.4,1),opacity 0s .24s;
 }
-:is(.button,.chip,.card).lit::before,.copied::before,.field.lit .spot::before{--r:var(--far,200px);opacity:1;transition-delay:0s}
-:is(.button,.chip,.card).lit,.copied{color:var(--on-flood,var(--on-yellow));border-color:var(--flood,var(--yellow))}
+:is(.button,.chip).lit::before,.copied::before,.field.lit .spot::before{--r:var(--far,200px);opacity:1;transition-delay:0s}
+:is(.button,.chip).lit,.copied{color:var(--on-flood,var(--on-yellow));border-color:var(--flood,var(--yellow))}
 
 /* Header. main starts low enough that the cord never reaches the content, even when pulled. */
 .site-header{position:relative;height:80px;display:flex;align-items:center;padding:0 var(--edge)}
@@ -81,7 +81,7 @@ html[data-reveal=decrypt]::view-transition-new(root),::view-transition-group(nex
 .scramble-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;color:var(--ink)}
 .scramble-layer span{position:absolute;text-align:center;white-space:pre}
 
-@media(prefers-reduced-motion:reduce){:is(.button,.chip,.card,.field,.spot),:is(.button,.chip,.card,.field,.spot)::before{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.button,.chip,.field,.spot),:is(.button,.chip,.field,.spot)::before{transition:none}}
 @media(prefers-reduced-motion:no-preference){
   @media(hover:hover){.brand:hover .mark>*{animation:jiggle .7s ease-in-out}}
   .brand.jiggle .mark>*{animation:jiggle .7s ease-in-out}

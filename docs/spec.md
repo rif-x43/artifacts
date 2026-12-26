@@ -45,7 +45,7 @@ event forms fast. Static files only: no backend, database or accounts.
   Claude feature answers "missing", so such pages are better linked than hosted.
 
 ## Design
-- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Dark mode is charcoal `#262626`, not black. Mozilla Headline throughout, which has ink traps.
+- White `#FFFFFF`, black `#0A0A0A`, yellow `#FFC800` and one grey. Mozilla Headline throughout, which has ink traps.
 - Logo: two standing blocks with a yellow one leaning on them, all with rounded corners.
   All three jiggle on hover or tap.
 - Theme: system first, then the remembered choice, set before the first paint. The cord plays a random
@@ -55,7 +55,8 @@ event forms fast. Static files only: no backend, database or accounts.
 - The cord is a simulated bead chain. A tap or a pull downwards works it. Pushing it up, a sideways drag or a
   pull that is too short does nothing.
 - The dot grid is on every page of the site itself, never on imported artifacts, and draws only while something moves.
-- Hovering floods buttons and cards with growing circles. The kind of start is random, never the same twice in a row.
+- Hovering fills buttons with growing circles, in black on light and white on dark. Cards lift and draw a yellow line
+  instead. Yellow fills mean copied, chosen or the main action. The kind of start is random, never the same twice in a row.
 - "Edit details" under the cards shows a link on each card to its `meta.json` on GitHub.
 
 ## Order of work
