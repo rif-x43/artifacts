@@ -21,6 +21,15 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 .entry textarea{display:block;width:100%;padding:11px 14px;font:inherit;line-height:1.5;color:inherit;background:var(--bg);border:1px solid var(--mute);border-radius:0;resize:vertical}
 .entry textarea:focus{outline:0;border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
 .entry textarea::placeholder{color:var(--mute);opacity:1}
+.top-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.aligns{display:flex;border:1px solid var(--line)}
+.aligns label{position:relative;display:grid;place-items:center;width:44px;height:40px;cursor:pointer;color:var(--mute);transition:color var(--quick)}
+.aligns input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.aligns svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+.aligns label:has(:checked){background:var(--yellow);color:var(--on-yellow)}
+.aligns label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px;z-index:1}
+@media(hover:hover){.aligns label:not(:has(:checked)):hover{color:var(--ink)}}
+@media(prefers-reduced-motion:reduce){.aligns label{transition:none}}
 .after{margin-top:16px}
 .after .button{min-height:48px}
 #msg{margin-top:12px;width:fit-content}
@@ -29,8 +38,8 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 /* Dark: filled boxes and faint lines in place of white outlines, and paper that does not glare. The PDF stays white. */
 [data-theme=dark] #sheet{background:#dedede;border-color:transparent}
 [data-theme=dark] .parts{--frame:var(--line)}
-[data-theme=dark] .entry :is(input,textarea):not(:focus){background:var(--fill);border-color:var(--line)}
-[data-theme=dark] .entry :is(input,textarea):focus{background:var(--fill)}
+[data-theme=dark] .entry>:is(input,textarea):not(:focus){background:var(--fill);border-color:var(--line)}
+[data-theme=dark] .entry>:is(input,textarea):focus{background:var(--fill)}
 [data-theme=dark] #next:not(:hover){background:var(--fill);border-color:var(--line)}
 @media(min-width:520px){
   .pair{display:grid;grid-template-columns:1fr 1fr}
@@ -55,7 +64,7 @@ main h1{font-size:clamp(2rem,4.6vw,3.5rem)}
 </div>
 <div class="part">
 <div class="entry"><label for="title">Title</label><textarea id="title" rows="1"></textarea></div>
-<div class="entry"><label for="qs">Questions</label><textarea id="qs" rows="5" placeholder="1. First question" aria-describedby="qs-hint"></textarea><small id="qs-hint">Printed as typed. Start a line with 1. or a. or - for a list, and Enter continues it.</small></div>
+<div class="entry"><div class="top-line"><label for="qs">Questions</label><div class="aligns" role="radiogroup" aria-label="Align questions"><label title="Left"><input type="radio" name="align" value="left" aria-label="Left" checked><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 8h7M2 13h10"/></svg></label><label title="Centre"><input type="radio" name="align" value="center" aria-label="Centre"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4.5 8h7M3 13h10"/></svg></label><label title="Right"><input type="radio" name="align" value="right" aria-label="Right"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M7 8h7M4 13h10"/></svg></label></div></div><textarea id="qs" rows="5" placeholder="1. First question" aria-describedby="qs-hint"></textarea><small id="qs-hint">Printed as typed. Start a line with 1. or a. or - for a list, and Enter continues it.</small></div>
 </div>
 <div class="pair">
 <div class="part">
@@ -84,7 +93,7 @@ const OLD_KEY = 'cover-v1';
 const FONT = 'Tinos,"Times New Roman",Times,serif';
 
 /* The sheet, in points. */
-const W = 595.5, H = 842.25, LINE = 2.2, PAD = 32, LEAD = 1.3;
+const W = 595.5, H = 842.25, LINE = 2.2, PAD = 30, LEAD = 1.3;
 const ROW1 = 274.85, ROW2 = 475.25, COL = 297;
 const RULES = [[0, ROW1, W, LINE], [0, ROW2, W, LINE], [COL, ROW2, LINE, H - ROW2]];
 const TITLE_Y = 306.5, FIELD_Y = 543, FIELD_STEP = 33.6;
@@ -147,12 +156,13 @@ function layout(v) {
   const texts = [];
   const over = [];
   const put = (text, x, y, size, bold) => { if (text) texts.push({ text, x, y, size, bold }); };
-  const place = ({ lines, size }, x, y, bold, centred) => {
+  const place = ({ lines, size }, y, bold, align) => {
     const ends = lines.map((l) => l.textAt + widthOf(l.text, size, bold));
     const listEnd = Math.max(...ends.filter((_, i) => lines[i].list));
     lines.forEach((l, i) => {
-      // A list is centred as one block, so its numbers stay in line.
-      const left = centred ? W / 2 - (l.list ? listEnd : ends[i] + l.at) / 2 : x;
+      // A list moves as one block, so its numbers stay in line.
+      const end = l.list ? listEnd : ends[i];
+      const left = align === 'center' ? (W - end - (l.list ? 0 : l.at)) / 2 : align === 'right' ? W - PAD - end : PAD;
       put(l.mark, left + l.at, y + i * size * LEAD, size, bold);
       put(l.text, left + l.textAt, y + i * size * LEAD, size, bold);
     });
@@ -161,22 +171,22 @@ function layout(v) {
   if (v.top.trim()) {
     const block = fit(parse(v.top), { size: 18, min: 10, bold: true, max: W - PAD * 2, room: 215 });
     if (block.over) over.push('Top area');
-    place(block, 0, ROW1 / 2 - block.height / 2 + block.size * 0.8, true, true);
+    place(block, ROW1 / 2 - block.height / 2 + block.size * 0.8, true, 'center');
   }
 
   const title = fit(parse(v.title), { size: 18, min: 12, bold: true, max: W - PAD * 2, room: 66 });
   if (title.over) over.push('Title');
-  place(title, 0, TITLE_Y, true, true);
+  place(title, TITLE_Y, true, 'center');
 
   const questionsY = TITLE_Y + (title.lines.length - 1) * title.size * LEAD + 40;
   const questions = fit(parse(v.qs), { size: 14, min: 9, max: W - PAD * 2, room: ROW2 - questionsY + 2 });
   if (questions.over) over.push('Questions');
-  place(questions, PAD, questionsY, false, false);
+  place(questions, questionsY, false, v.align);
 
-  // Labels and values form one block, centred in its cell. Values line up in a column, and share one size
-  // when a long one has to shrink. Empty fields keep room for writing by hand.
+  // Labels and values form one block, centred in its cell. Colons and values line up, and values share
+  // one size when a long one has to shrink. Empty fields keep room for writing by hand.
   const cell = (start, end, rows) => {
-    const labels = Math.max(...rows.map(([label]) => widthOf(label, 14))) + 6;
+    const labels = Math.max(...rows.map(([label]) => widthOf(label, 14))) + 14;
     const room = end - start - 32 - labels;
     const values = rows.map(([, id]) => v[id].trim().replace(/\s+/g, ' '));
     let size = 14;
@@ -186,13 +196,14 @@ function layout(v) {
     const valueX = x + labels;
     rows.forEach(([label], i) => {
       const y = FIELD_Y + i * FIELD_STEP;
-      if (widthOf(values[i], size) > room) over.push(label.replace(':', ''));
+      if (widthOf(values[i], size) > room) over.push(label);
       put(label, x, y, 14);
+      put(':', valueX - 10, y, 14);
       put(values[i], valueX, y, size);
     });
   };
-  cell(0, COL, [['Date of Performance:', 'perf'], ['Date of Submission:', 'sub']]);
-  cell(COL + LINE, W, [['Student ID:', 'sid'], ['Name:', 'name'], ['Group:', 'grp']]);
+  cell(0, COL, [['Date of Performance', 'perf'], ['Date of Submission', 'sub']]);
+  cell(COL + LINE, W, [['Student ID', 'sid'], ['Name', 'name'], ['Group', 'grp']]);
   return { texts, over, questionsY };
 }
 
@@ -204,7 +215,11 @@ function shape(name, attributes, text = '') {
   return node;
 }
 
-const values = () => Object.fromEntries(IDS.map((id) => [id, $(id).value]));
+const values = () => ({ ...Object.fromEntries(IDS.map((id) => [id, $(id).value])), align: $('form').elements.align.value });
+function fill(v) {
+  for (const id of IDS) $(id).value = v[id] ?? '';
+  $('form').elements.align.value = ['center', 'right'].includes(v.align) ? v.align : 'left';
+}
 function say(text, bad) {
   $('msg').textContent = text;
   $('msg').classList.toggle('error', !!bad);
@@ -232,7 +247,7 @@ function fromOld(old) {
   return { ...old, qs: lines.map((l, i) => (MARK.test(l) ? l : `${i + 1}. ${l.trim()}`)).join('\n') };
 }
 const saved = { title: 'Assignment #1', ...(read(KEY) ?? fromOld(read(OLD_KEY))) };
-for (const id of IDS) $(id).value = saved[id] ?? '';
+fill(saved);
 draw();
 Promise.all([400, 700].map((w) => document.fonts.load(`${w} 20px Tinos`))).then(draw, () => {});
 
@@ -308,7 +323,7 @@ let undo = null;
 const setNext = () => { $('next').textContent = undo ? 'Undo clear' : 'Clear for next assignment'; };
 $('next').addEventListener('click', () => {
   if (undo) {
-    for (const id of IDS) $(id).value = undo[id];
+    fill(undo);
     undo = null;
   } else {
     undo = values();
